@@ -160,6 +160,17 @@ describe('determineTurnResult', () => {
     expect(r.nextPlayer).toBe(2);
   });
 
+  it('Law 3: with no capture and no place made, the turn stays with the current player', () => {
+    for (const p of [0, 1, 2] as PlayerIndex[]) {
+      const s = state({
+        hands: [[card('5')], [card('6')], [card('7')]],
+        currentPlayer: p,
+        lastAction: null,
+      });
+      expect(determineTurnResult(s)).toEqual({ type: 'CONTINUE_TURN', nextPlayer: p });
+    }
+  });
+
   it('all empty + deck >= 12 → DEAL_NEW_HAND', () => {
     const deck: Card[] = [];
     for (let i = 0; i < 12; i++) deck.push(card('2'));

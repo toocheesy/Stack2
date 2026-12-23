@@ -10,6 +10,7 @@ import {
   resetCombination,
   startNewRound,
 } from '../../../src/engine/core/gameState';
+import { validateFullCombo } from '../../../src/engine/core/captureValidator';
 import type {
   Card,
   GameSettings,
@@ -71,6 +72,22 @@ describe('createInitialState', () => {
   it('currentPlayer is (currentDealer + 1) % 3', () => {
     const s = makeState(5);
     expect(s.currentPlayer).toBe(((s.currentDealer + 1) % 3));
+  });
+
+  it('Classic rule 3: the first dealer is chosen at random: over 300 seeds each seat deals first about a third of the time', () => {
+    const firstDeals = [0, 0, 0];
+    for (let seed = 1; seed <= 300; seed++) {
+      const s = makeState(seed);
+      firstDeals[s.currentDealer]++;
+      // The player after the dealer goes first.
+      expect(s.currentPlayer).toBe((s.currentDealer + 1) % 3);
+    }
+    expect(firstDeals[0] + firstDeals[1] + firstDeals[2]).toBe(300);
+    // 100 each on average; 70 to 130 leaves room for chance and still fails a fixed or lopsided dealer.
+    for (const count of firstDeals) {
+      expect(count).toBeGreaterThanOrEqual(70);
+      expect(count).toBeLessThanOrEqual(130);
+    }
   });
 
   it('is deterministic for same seed', () => {
@@ -209,6 +226,33 @@ describe('placeCard', () => {
   it('throws if card not in current hand', () => {
     const s = makeState();
     expect(() => placeCard(s, 'bogus')).toThrow();
+  });
+
+  it('Law 4: with a capture open, any card in the hand may still be placed', () => {
+    const base = makeState(3);
+    const five = card('5');
+    const king = card('K');
+    const tableFive = card('5');
+    const other = card('9');
+    const hands: [Card[], Card[], Card[]] = [[other], [other], [other]];
+    hands[base.currentPlayer] = [five, king];
+    const s: GameState = { ...base, hands, board: [tableFive] };
+    // A capture is open: the 5 in the hand matches the 5 on the table.
+    const open = validateFullCombo(s, {
+      base: five,
+      combo1: [{ card: tableFive, source: 'board' }],
+      combo2: [],
+      combo3: [],
+    });
+    expect(open.isValid).toBe(true);
+    // Either card may be placed instead: the one that could capture, and the one that could not.
+    for (const chosen of [five, king]) {
+      const after = placeCard(s, chosen.id);
+      expect(after.board.map((x) => x.id)).toEqual([tableFive.id, chosen.id]);
+      expect(after.hands[s.currentPlayer].map((x) => x.id)).toEqual([five, king].filter((x) => x !== chosen).map((x) => x.id));
+      expect(after.lastAction).toBe('place');
+      expect(after.overallScores).toEqual(s.overallScores);
+    }
   });
 
   // RULES.md Law 6 — the last player holding cards places one, the game places the rest.

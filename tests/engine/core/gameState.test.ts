@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addScore,
   applyJackpot,
+  classicTargetScore,
   createInitialState,
   dealNewHand,
   executeCapture,
@@ -103,6 +104,35 @@ describe('createInitialState', () => {
     expect(s.overallScores).toEqual({ player: 0, bot1: 0, bot2: 0 });
     expect(s.lastAction).toBeNull();
     expect(s.lastCapturer).toBeNull();
+  });
+});
+
+describe('Classic rule 6: the target score', () => {
+  const dealt = (targetScore: number, seed = 5) =>
+    createInitialState({ ...settings(), targetScore }, createPRNG(seed));
+
+  it('Classic rule 6: a game dealt to 100, 300, 500 or 1000 keeps that target', () => {
+    for (const target of [100, 300, 500, 1000]) {
+      expect(classicTargetScore(target)).toBe(target);
+      expect(dealt(target).settings.targetScore).toBe(target);
+    }
+  });
+
+  it('Classic rule 6: any other target is 300', () => {
+    for (const target of [0, 1, 50, 99, 101, 250, 299, 301, 999, 1001, 2000, -100, 300.5, Infinity, NaN]) {
+      expect(classicTargetScore(target)).toBe(300);
+      expect(dealt(target).settings.targetScore).toBe(300);
+    }
+  });
+
+  it('Classic rule 6: the target does not change the deal, the seats or the dealer', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const a = dealt(300, seed);
+      for (const target of [100, 1000, 250]) {
+        const b = dealt(target, seed);
+        expect({ ...b, settings: { ...b.settings, targetScore: 300 } }).toEqual(a);
+      }
+    }
   });
 });
 

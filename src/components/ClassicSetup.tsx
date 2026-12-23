@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { motion } from 'motion/react';
-import type { Difficulty } from '../engine/types';
+import { CLASSIC_DEFAULT_TARGET_SCORE, CLASSIC_TARGET_SCORES, type Difficulty } from '../engine/types';
 import { getTransition } from '../config/motion';
 import { C } from '../config/colors';
 import { FONTS } from '../config/fonts';
@@ -10,8 +10,6 @@ import { ChevronLeft, IconButton, Wordmark } from './board/pieces';
 // Classic Setup, CS1 (D-007 rulings 25, 26, 32, 61): the target score, the
 // four opponents with PICK / PICKED tags in their own colours, no seats (the
 // game seats the two by a coin flip), and DEAL ME IN once two are picked.
-
-const TARGET_PRESETS = [100, 300, 500, 1000] as const;
 
 type BotId = 'calvin' | 'nina' | 'rex' | 'jett';
 
@@ -32,7 +30,7 @@ interface Props {
 }
 
 export function ClassicSetup({ onStart, onBack }: Props) {
-  const [targetScore, setTargetScore] = useState<number>(300);
+  const [targetScore, setTargetScore] = useState<number>(CLASSIC_DEFAULT_TARGET_SCORE);
   const [picked, setPicked] = useState<BotId[]>([]);
 
   const toggleBot = (id: BotId) => {
@@ -75,7 +73,7 @@ export function ClassicSetup({ onStart, onBack }: Props) {
       <div style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 8, flexShrink: 0 }}>
         <span style={LABEL}>TARGET SCORE</span>
         <div role="radiogroup" aria-label="Target score" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
-          {TARGET_PRESETS.map((v) => {
+          {CLASSIC_TARGET_SCORES.map((v) => {
             const on = v === targetScore;
             return (
               <motion.button key={v} type="button" role="radio" aria-checked={on} onClick={() => setTargetScore(v)} whileTap={{ scale: 0.96 }} transition={getTransition('snappy')} style={{

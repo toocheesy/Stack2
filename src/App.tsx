@@ -7,7 +7,7 @@ import { NewGameSheet } from './components/NewGameSheet';
 import { HomeSettingsSheet } from './components/HomeSettingsSheet';
 import { RulesScreen } from './components/RulesScreen';
 import { useGameController } from './game/useGameController';
-import type { Difficulty, GameSettings } from './engine/types';
+import { CLASSIC_DEFAULT_TARGET_SCORE, type Difficulty, type GameSettings } from './engine/types';
 import { loadGame, clearSavedGame } from './game/persistence';
 import { useTutorial } from './tutorial/useTutorial';
 import { trackGameStart, trackTutorialComplete, trackGameEnd } from './analytics/track';
@@ -16,7 +16,7 @@ import { C } from './config/colors';
 type Screen = 'home' | 'setup' | 'game' | 'rules';
 
 const DEFAULT_SETTINGS: GameSettings = {
-  targetScore: 300,
+  targetScore: CLASSIC_DEFAULT_TARGET_SCORE,
   bot1Personality: 'beginner',
   bot2Personality: 'intermediate',
 };

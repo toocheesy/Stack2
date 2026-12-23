@@ -10,7 +10,7 @@ import type {
   RoundStats,
   Scores,
 } from '../types';
-import { SCORE_KEYS } from '../types';
+import { CLASSIC_DEFAULT_TARGET_SCORE, CLASSIC_TARGET_SCORES, SCORE_KEYS } from '../types';
 import type { PRNG } from '../utils/prng';
 import { createDeck, shuffleDeck } from '../utils/deck';
 import { validateFullCombo } from './captureValidator';
@@ -60,15 +60,25 @@ function deal(deck: Card[], count: number): { taken: Card[]; remaining: Card[] }
   };
 }
 
+// RULES.md Classic rule 6: the target score is 100, 300, 500 or 1000. Any
+// other number is not a pick, so the target is 300.
+export function classicTargetScore(targetScore: number): number {
+  return (CLASSIC_TARGET_SCORES as readonly number[]).includes(targetScore)
+    ? targetScore
+    : CLASSIC_DEFAULT_TARGET_SCORE;
+}
+
 export function createInitialState(
   settings: GameSettings,
   prng: PRNG,
 ): GameState {
+  // RULES.md Classic rule 6: every game starts with one of Classic's targets.
+  const ruled = { ...settings, targetScore: classicTargetScore(settings.targetScore) };
   // RULES.md Classic rule 5: a 50/50 coin flip swaps bot1 ↔ bot2.
   const swapBots = prng.next() < 0.5;
   const finalSettings = swapBots
-    ? { ...settings, bot1Personality: settings.bot2Personality, bot2Personality: settings.bot1Personality }
-    : settings;
+    ? { ...ruled, bot1Personality: ruled.bot2Personality, bot2Personality: ruled.bot1Personality }
+    : ruled;
 
   const shuffled = shuffleDeck(createDeck(), prng);
   let deck = shuffled;

@@ -71,6 +71,11 @@ export interface Scores {
   bot2: number;
 }
 
+// RULES.md Classic rule 6: Classic's target scores, and the one a game has
+// unless the player picks another.
+export const CLASSIC_TARGET_SCORES = [100, 300, 500, 1000] as const;
+export const CLASSIC_DEFAULT_TARGET_SCORE = 300;
+
 export interface GameSettings {
   targetScore: number;
   bot1Personality: Difficulty;

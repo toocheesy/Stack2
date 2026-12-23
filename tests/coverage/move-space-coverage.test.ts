@@ -21,7 +21,8 @@ import {
   calculateCardPoints,
   calculateCardsPoints,
 } from '../../src/engine/core/scoring';
-import type { Card, CaptureOption, Rank, Suit } from '../../src/engine/types';
+import { createInitialState, placeCard } from '../../src/engine/core/gameState';
+import type { Card, CaptureOption, GameState, Rank, Suit } from '../../src/engine/types';
 import { RANK_VALUES, RANKS, SUITS } from '../../src/engine/types';
 import {
   enumerateAllCaptures,
@@ -37,6 +38,18 @@ function resetIds() {
 }
 function makeCard(rank: Rank, suit: Suit): Card {
   return { id: `t${++nextId}`, rank, suit, value: RANK_VALUES[rank] };
+}
+
+// A game state on the current player's turn, holding `hand`, with `board` on
+// the table and one card in each other hand.
+function stateWith(hand: Card[], board: Card[]): GameState {
+  const base = createInitialState(
+    { targetScore: 300, bot1Personality: 'beginner', bot2Personality: 'beginner' },
+    createPRNG(1),
+  );
+  const hands: [Card[], Card[], Card[]] = [[makeCard('8', 'hearts')], [makeCard('8', 'clubs')], [makeCard('8', 'spades')]];
+  hands[base.currentPlayer] = hand;
+  return { ...base, hands, board };
 }
 
 function createFullDeck(): Card[] {
@@ -766,26 +779,35 @@ describe('Part C — Doctrine-Critical Scenarios', () => {
 
   describe('C6: Legal move enumeration includes placement', () => {
     it('placement is always a legal move for every hand card', () => {
-      // With no captures available, placement should still be valid
+      // K♥ can't capture anything on this board; the other three can't either.
       const board = [makeCard('2', 'hearts'), makeCard('3', 'clubs')];
+      const hand = [makeCard('K', 'hearts'), makeCard('9', 'spades'), makeCard('A', 'diamonds'), makeCard('4', 'clubs')];
+      for (const card of hand) expect(findAllCaptures(card, board).length).toBe(0);
 
-      // K♥ can't capture anything on this board
-      const hand = makeCard('K', 'hearts');
-      const captures = findAllCaptures(hand, board);
-      expect(captures.length).toBe(0);
-      // Placement is always legal (not enumerated by findAllCaptures,
-      // handled by evaluateAllActions which adds a 'place' action per card)
+      // Every one of them can be placed (RULES.md Law 4).
+      const state = stateWith(hand, board);
+      for (const card of hand) {
+        const after = placeCard(state, card.id);
+        expect(after.board.map((c) => c.id)).toEqual([...board, card].map((c) => c.id));
+        expect(after.hands[state.currentPlayer].map((c) => c.id)).toEqual(hand.filter((c) => c !== card).map((c) => c.id));
+        expect(after.lastAction).toBe('place');
+      }
     });
 
     it('face card placement is legal even when pairs exist', () => {
       // K♥ hand, K♣ on board → capture available, but placement also legal
-      const hand = makeCard('K', 'hearts');
+      const king = makeCard('K', 'hearts');
       const board = [makeCard('K', 'clubs'), makeCard('5', 'diamonds')];
 
-      const captures = findAllCaptures(hand, board);
+      const captures = findAllCaptures(king, board);
       expect(captures.length).toBeGreaterThan(0);
-      // Placement would also be legal — the player can choose to place
-      // instead of capture (evaluateAllActions always generates placement)
+
+      // The king can be placed instead of capturing (RULES.md Law 4).
+      const state = stateWith([king, makeCard('7', 'spades')], board);
+      const after = placeCard(state, king.id);
+      expect(after.board.map((c) => c.id)).toEqual([...board, king].map((c) => c.id));
+      expect(after.hands[state.currentPlayer].some((c) => c.id === king.id)).toBe(false);
+      expect(after.lastAction).toBe('place');
     });
   });
 });

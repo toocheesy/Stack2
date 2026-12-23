@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addScore,
   applyJackpot,
+  classicTargetScore,
   createInitialState,
   dealNewHand,
   executeCapture,
@@ -10,6 +11,7 @@ import {
   resetCombination,
   startNewRound,
 } from '../../../src/engine/core/gameState';
+import { validateFullCombo } from '../../../src/engine/core/captureValidator';
 import type {
   Card,
   GameSettings,
@@ -73,6 +75,22 @@ describe('createInitialState', () => {
     expect(s.currentPlayer).toBe(((s.currentDealer + 1) % 3));
   });
 
+  it('Classic rule 3: the first dealer is chosen at random: over 300 seeds each seat deals first about a third of the time', () => {
+    const firstDeals = [0, 0, 0];
+    for (let seed = 1; seed <= 300; seed++) {
+      const s = makeState(seed);
+      firstDeals[s.currentDealer]++;
+      // The player after the dealer goes first.
+      expect(s.currentPlayer).toBe((s.currentDealer + 1) % 3);
+    }
+    expect(firstDeals[0] + firstDeals[1] + firstDeals[2]).toBe(300);
+    // 100 each on average; 70 to 130 leaves room for chance and still fails a fixed or lopsided dealer.
+    for (const count of firstDeals) {
+      expect(count).toBeGreaterThanOrEqual(70);
+      expect(count).toBeLessThanOrEqual(130);
+    }
+  });
+
   it('is deterministic for same seed', () => {
     const a = makeState(123);
     const b = makeState(123);
@@ -86,6 +104,35 @@ describe('createInitialState', () => {
     expect(s.overallScores).toEqual({ player: 0, bot1: 0, bot2: 0 });
     expect(s.lastAction).toBeNull();
     expect(s.lastCapturer).toBeNull();
+  });
+});
+
+describe('Classic rule 6: the target score', () => {
+  const dealt = (targetScore: number, seed = 5) =>
+    createInitialState({ ...settings(), targetScore }, createPRNG(seed));
+
+  it('Classic rule 6: a game dealt to 100, 300, 500 or 1000 keeps that target', () => {
+    for (const target of [100, 300, 500, 1000]) {
+      expect(classicTargetScore(target)).toBe(target);
+      expect(dealt(target).settings.targetScore).toBe(target);
+    }
+  });
+
+  it('Classic rule 6: any other target is 300', () => {
+    for (const target of [0, 1, 50, 99, 101, 250, 299, 301, 999, 1001, 2000, -100, 300.5, Infinity, NaN]) {
+      expect(classicTargetScore(target)).toBe(300);
+      expect(dealt(target).settings.targetScore).toBe(300);
+    }
+  });
+
+  it('Classic rule 6: the target does not change the deal, the seats or the dealer', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const a = dealt(300, seed);
+      for (const target of [100, 1000, 250]) {
+        const b = dealt(target, seed);
+        expect({ ...b, settings: { ...b.settings, targetScore: 300 } }).toEqual(a);
+      }
+    }
   });
 });
 
@@ -209,6 +256,33 @@ describe('placeCard', () => {
   it('throws if card not in current hand', () => {
     const s = makeState();
     expect(() => placeCard(s, 'bogus')).toThrow();
+  });
+
+  it('Law 4: with a capture open, any card in the hand may still be placed', () => {
+    const base = makeState(3);
+    const five = card('5');
+    const king = card('K');
+    const tableFive = card('5');
+    const other = card('9');
+    const hands: [Card[], Card[], Card[]] = [[other], [other], [other]];
+    hands[base.currentPlayer] = [five, king];
+    const s: GameState = { ...base, hands, board: [tableFive] };
+    // A capture is open: the 5 in the hand matches the 5 on the table.
+    const open = validateFullCombo(s, {
+      base: five,
+      combo1: [{ card: tableFive, source: 'board' }],
+      combo2: [],
+      combo3: [],
+    });
+    expect(open.isValid).toBe(true);
+    // Either card may be placed instead: the one that could capture, and the one that could not.
+    for (const chosen of [five, king]) {
+      const after = placeCard(s, chosen.id);
+      expect(after.board.map((x) => x.id)).toEqual([tableFive.id, chosen.id]);
+      expect(after.hands[s.currentPlayer].map((x) => x.id)).toEqual([five, king].filter((x) => x !== chosen).map((x) => x.id));
+      expect(after.lastAction).toBe('place');
+      expect(after.overallScores).toEqual(s.overallScores);
+    }
   });
 
   // RULES.md Law 6 — the last player holding cards places one, the game places the rest.

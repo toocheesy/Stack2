@@ -56,6 +56,18 @@ describe('full game from one seed (S-006)', () => {
     expect(steps).toBeGreaterThan(0);
   });
 
+  it.each(SEEDS)('Law 1: seed %i: every round is four hands, 4 cards to each player each time and 4 to the board at the first', (seed) => {
+    const log = playGame(seed, settings);
+    for (let round = 1; round <= log.rounds; round++) {
+      const deals = log.deals.filter((d) => d.round === round);
+      expect(deals.map((d) => d.hand)).toEqual([1, 2, 3, 4]);
+      for (const d of deals) expect(d.hands.map((h) => h.length)).toEqual([4, 4, 4]);
+      // 52 cards: 16 leave the deck at the first hand (12 to the hands, 4 to the board), 12 at each hand after.
+      expect(deals.map((d) => d.deck.length)).toEqual([36, 24, 12, 0]);
+      expect(deals[0].board).toHaveLength(4);
+    }
+  });
+
   it('the same seed with different bot difficulties deals the same first-round cards', () => {
     const pairs: [Difficulty, Difficulty][] = [
       ['beginner', 'beginner'],

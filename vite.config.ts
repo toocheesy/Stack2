@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -35,4 +35,9 @@ export default defineConfig({
     }),
   ],
   server: { host: '0.0.0.0', port: 8090 },
+  test: {
+    // S-038: 20 s a test, up from Vitest's 5 s. The screen tests run several
+    // times slower on a busy machine, and one ran past 5 s there.
+    testTimeout: 20_000,
+  },
 })

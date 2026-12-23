@@ -7,7 +7,7 @@ import { NewGameSheet } from './components/NewGameSheet';
 import { HomeSettingsSheet } from './components/HomeSettingsSheet';
 import { RulesScreen } from './components/RulesScreen';
 import { useGameController } from './game/useGameController';
-import type { Difficulty, GameSettings } from './engine/types';
+import { CLASSIC_DEFAULT_TARGET_SCORE, type Difficulty, type GameSettings } from './engine/types';
 import { loadGame, clearSavedGame } from './game/persistence';
 import { useTutorial } from './tutorial/useTutorial';
 import { trackGameStart, trackTutorialComplete, trackGameEnd } from './analytics/track';
@@ -16,7 +16,7 @@ import { C } from './config/colors';
 type Screen = 'home' | 'setup' | 'game' | 'rules';
 
 const DEFAULT_SETTINGS: GameSettings = {
-  targetScore: 300,
+  targetScore: CLASSIC_DEFAULT_TARGET_SCORE,
   bot1Personality: 'beginner',
   bot2Personality: 'intermediate',
 };
@@ -74,10 +74,12 @@ function App() {
     setScreen('game');
   }, []);
 
-  // QUICK MATCH (ruling 106, S-033): the pair is picked with the seed's random
-  // source; the engine seats the two by its coin flip (RULES.md Classic rule
-  // 5). The game is dealt now and held paused under DD2 until the board has
-  // faded in, so an opponent seated first moves in view.
+  // QUICK MATCH (ruling 106, S-033): the pair is picked here with Math.random,
+  // before the game exists, as the seed is (S-040). The pair is part of the
+  // game's settings, which the save holds beside the seed. The engine seats
+  // the two by its coin flip (RULES.md Classic rule 5). The game is dealt now
+  // and held paused under DD2 until the board has faded in, so an opponent
+  // seated first moves in view.
   const quickMatch = useCallback(() => {
     const [bot1, bot2] = QUICK_MATCH_PAIRS[Math.floor(Math.random() * QUICK_MATCH_PAIRS.length)];
     setCurtain({ hadSave: hasSave });

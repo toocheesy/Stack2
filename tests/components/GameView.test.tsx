@@ -85,6 +85,30 @@ describe('the game board (GB2)', () => {
     expect(screen.queryByText(/NICE COMBO|FRESH DECK|LAST ·/)).toBeNull();
   });
 
+  // Seed 1 deals you Q♥ and puts Q♦ on the table.
+  function withBuild(combo1: 'QD' | null): GameState {
+    const game = yourTurn(classicSettings);
+    const queen = game.hands[0].find((c) => c.id === 'QH')!;
+    const tableQueen = game.board.find((c) => c.id === 'QD')!;
+    return { ...game, combination: { base: queen, combo1: combo1 ? [{ card: tableQueen, source: 'board' }] : [], combo2: [], combo3: [] } };
+  }
+
+  it('SUBMIT is live when the build is a whole capture (S-039)', () => {
+    saveGame('classic', { game: withBuild('QD'), seed: SEED, dealStream: SEED, botStream: botStreamSeed(SEED) });
+    render(<App />);
+    fireEvent.click(screen.getByText('CONTINUE'));
+    expect(screen.getByText('YOUR CAPTURE')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'SUBMIT' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('SUBMIT is not live for a base alone (S-039)', () => {
+    saveGame('classic', { game: withBuild(null), seed: SEED, dealStream: SEED, botStream: botStreamSeed(SEED) });
+    render(<App />);
+    fireEvent.click(screen.getByText('CONTINUE'));
+    expect(screen.getByText('YOUR CAPTURE')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'SUBMIT' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("while Take the Table plays, your bar's turn label shows nothing", async () => {
     // Your hand is empty, the deck is out and Rex captured last: at mount play
     // moves on and Rex takes the table (TT1).

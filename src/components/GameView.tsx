@@ -4,6 +4,7 @@ import type { Card, ComboSlot, GameState, PlayerIndex } from '../engine/types';
 import {
   MOMENTS,
   baseSourceOf,
+  buildIsValid,
   comboIsValid,
   messageLine,
   opponentName,
@@ -16,7 +17,6 @@ import {
   type GameActions,
   type LastMove,
 } from '../game/useGameController';
-import { validateFullCombo } from '../engine/core/captureValidator';
 import { RoundEndOverlay } from './RoundEndOverlay';
 import { TakeTheTableBanner, type JackpotDisplay } from './JackpotCelebration';
 import { GameOverOverlay } from './GameOverOverlay';
@@ -167,8 +167,7 @@ export function GameView({
   // the drop target of a drag with nothing staged, as your capture flies, and
   // as a ghost under the tutorial so its SUBMIT and RESET marks have a target.
   const trayOpen = building || replay !== null || tutorial.visible || (dragOpen && interactive) || ycShowing;
-  // Release 1's read of the engine for SUBMIT, left as it was.
-  const buildValid = useMemo(() => hasBuild && validateFullCombo(state).isValid, [state, hasBuild]);
+  const buildValid = useMemo(() => hasBuild && buildIsValid(state), [state, hasBuild]);
   const seats = useMemo(() => ({ 1: seatOf(state, 1), 2: seatOf(state, 2) }), [state]);
 
   // Where each staged card came from, for its ghost: your build (or the one

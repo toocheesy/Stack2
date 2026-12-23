@@ -781,6 +781,12 @@ export function comboIsValid(state: GameState, build: Combination, slot: Exclude
   return groups.some((g) => g.source !== baseSide);
 }
 
+/** SUBMIT is live when the build in the tray is a whole capture the engine's
+ *  capture check accepts: the same check submitCombo runs. */
+export function buildIsValid(state: GameState): boolean {
+  return validateFullCombo(state).isValid;
+}
+
 /** While you build, a table card no combo could use (GB2, rulings 19 and 23b):
  *  the base is K, Q or J and the card's rank differs; the base is a number
  *  card and the card is K, Q or J; or the base is a number card and the

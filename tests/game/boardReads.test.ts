@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createInitialState } from '../../src/engine/core/gameState';
 import { createPRNG } from '../../src/engine/utils/prng';
 import { RANK_VALUES, type Card, type CaptureGroup, type CaptureRecord, type Combination, type GameSettings, type GameState, type Rank, type Suit } from '../../src/engine/types';
-import { baseSourceOf, cannotJoin, cardLabel, comboIsValid, stagedPoints, tableCardsThatCannotJoin, takeTheTable } from '../../src/game/useGameController';
+import { baseSourceOf, buildIsValid, cannotJoin, cardLabel, comboIsValid, stagedPoints, tableCardsThatCannotJoin, takeTheTable } from '../../src/game/useGameController';
 import { captureLine, captureWords, moveWords, pointsBreakdown, sourceTags, takeTheTableSentence, worthWords } from '../../src/components/board/words';
 import { tableFit } from '../../src/components/board/tableFit';
 
@@ -99,6 +99,21 @@ describe('a combo on the tray', () => {
     expect(comboIsValid(s, build('9S', [fromTable('KC')]), 'combo1')).toBe(false);
     expect(comboIsValid(s, build('9S', [fromTable('5H')]), 'combo1')).toBe(false);
     expect(comboIsValid(s, build('9S'), 'combo1')).toBe(false);
+  });
+  it('the whole build is valid only as a capture the engine accepts (SUBMIT, S-039)', () => {
+    const hand = ['9S', '5D', '4H'];
+    const table = ['5H', '4C', '9D', 'KC'];
+    const s = (combination: Combination) => state({ hand, table, combination });
+    // A sum and a match, each with a table card for the base from the hand.
+    expect(buildIsValid(s(build('9S', [fromTable('5H'), fromTable('4C')], [fromTable('9D')])))).toBe(true);
+    expect(buildIsValid(s(build('9S', [], [fromTable('9D')])))).toBe(true);
+    // Nothing staged, a base alone, a combo with no base.
+    expect(buildIsValid(s(build(null)))).toBe(false);
+    expect(buildIsValid(s(build('9S')))).toBe(false);
+    expect(buildIsValid(s(build(null, [fromTable('9D')])))).toBe(false);
+    // One good combo and one bad one: a combo with no table card, a king in a sum.
+    expect(buildIsValid(s(build('9S', [fromTable('9D')], [fromHand('5D'), fromHand('4H')])))).toBe(false);
+    expect(buildIsValid(s(build('9S', [fromTable('9D')], [fromTable('KC')])))).toBe(false);
   });
   it('tags its sources: HAND outlined, TABLE solid, ×N for several', () => {
     expect(sourceTags([fromTable('5H'), fromTable('4C')])).toEqual([{ source: 'board', label: 'TABLE ×2' }]);

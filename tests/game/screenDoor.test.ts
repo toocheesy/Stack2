@@ -59,6 +59,11 @@ describe('screen import detection (S-045)', () => {
     ]);
   });
 
+  it('catches the engine folder itself, and lets a longer folder name through', () => {
+    const code = "import '../engine'; import '../engineRoom/x';";
+    expect(forbiddenImports('Screen.tsx', code)).toEqual(['Screen.tsx:1: ../engine']);
+  });
+
   it('allows engine types and unrelated modules, and ignores comments and screen text', () => {
     const code = `
       import type { Card } from '../engine/types';

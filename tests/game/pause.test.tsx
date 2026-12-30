@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { MOMENTS, landingMs, useGameController } from '../../src/game/useGameController';
-import { saveGame } from '../../src/game/persistence';
+import { loadGame, saveGame } from '../../src/game/persistence';
 import { createInitialState } from '../../src/engine/core/gameState';
 import { botStreamSeed, createPRNG } from '../../src/engine/utils/prng';
 import type { Card, GameSettings, GameState, PlayerIndex } from '../../src/engine/types';
@@ -153,5 +153,94 @@ describe('the pause holds the moments (section D)', () => {
     await advance(50);
     expect(result.current.state.handNumber).toBe(2);
     expect(result.current.state.hands.map((h) => h.length)).toEqual([4, 4, 4]);
+  });
+
+  // S-046: stop on the exact timer that commits the opponent's move.
+  async function firstMove() {
+    for (let i = 0; i < 30; i++) {
+      await act(async () => { await vi.advanceTimersToNextTimerAsync(); });
+      const game = loadGame('classic')!.game;
+      if (game.lastAction) return game;
+    }
+    throw new Error('No opponent move');
+  }
+
+  it.each([
+    { seat: 1, next: 2, skipEmpty: false },
+    { seat: 2, next: 0, skipEmpty: false },
+    { seat: 1, next: 0, skipEmpty: true },
+  ] as const)('place by seat $seat saves seat $next immediately but holds the screen for 500ms', async ({ seat, next, skipEmpty }) => {
+    save(arrange({ hand: ['AH'], bot1: ['KH', 'QC'], bot2: skipEmpty ? [] : ['JD', '9S'], table: ['3H'], currentPlayer: seat }));
+    const live = mount(false);
+    const gap = await firstMove();
+    expect(gap.lastAction).toBe('place');
+    expect(gap.hands[seat]).toHaveLength(1);
+    const snapshot = loadGame('classic')!;
+    await advance(499);
+    expect(live.result.current.state.currentPlayer).toBe(seat);
+    expect(live.result.current.isPlayerTurn).toBe(false);
+    await advance(1);
+    expect(live.result.current.state.currentPlayer).toBe(next);
+    expect(loadGame('classic')).toEqual(snapshot);
+    live.unmount();
+
+    saveGame('classic', snapshot);
+    // Repeated Continue from the same saved position cannot advance twice.
+    for (let i = 0; i < 2; i++) {
+      const resumed = mount(false);
+      expect(resumed.result.current.wasResumed).toBe(true);
+      expect(resumed.result.current.state).toEqual(gap);
+      expect(resumed.result.current.state.currentPlayer).toBe(next);
+      resumed.unmount();
+    }
+  });
+
+  it('leaving through the pause sheet during the beat resumes on the human turn', async () => {
+    save(arrange({ hand: ['AH'], bot2: ['KH', 'QC'], table: ['3H'], currentPlayer: 2 }));
+    const live = mount(false);
+    const gap = await firstMove();
+    expect(gap.lastAction).toBe('place');
+    live.rerender({ paused: true });
+    await advance(WELL_PAST);
+    expect(live.result.current.state.currentPlayer).toBe(2);
+    live.unmount();
+    const resumed = mount(false);
+    await advance(WELL_PAST);
+    expect(resumed.result.current.isPlayerTurn).toBe(true);
+    expect(resumed.result.current.state.hands).toEqual(gap.hands);
+    resumed.unmount();
+  });
+
+  it('resuming after a capture lets the same opponent finish its turn', async () => {
+    save(arrange({ hand: ['AH'], bot1: ['KH', 'QC'], table: ['KD'], currentPlayer: 1 }));
+    const live = mount(false);
+    const gap = await firstMove();
+    expect(gap.lastAction).toBe('capture');
+    expect(gap.currentPlayer).toBe(1);
+    live.unmount();
+    const resumed = mount(false);
+    await advance(WELL_PAST);
+    expect(resumed.result.current.state.hands[1]).toHaveLength(0);
+    expect(ids(resumed.result.current.state.board)).toEqual(['QC']);
+    expect(resumed.result.current.isPlayerTurn).toBe(true);
+    resumed.unmount();
+  });
+
+  it('resuming during the last cards lands in the same next hand as uninterrupted play', async () => {
+    save(arrange({ bot1: ['4H', '7C'], table: ['3H', '5S'], currentPlayer: 1 }));
+    const live = mount(false);
+    const gap = await firstMove();
+    expect(gap).toEqual(live.result.current.state);
+    expect(gap.hands.flat()).toHaveLength(0);
+    const snapshot = loadGame('classic')!;
+    await advance(WELL_PAST);
+    const expected = loadGame('classic');
+    expect(expected!.game.handNumber).toBe(2);
+    live.unmount();
+    saveGame('classic', snapshot);
+    const resumed = mount(false);
+    await advance(WELL_PAST);
+    expect(loadGame('classic')).toEqual(expected);
+    resumed.unmount();
   });
 });

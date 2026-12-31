@@ -188,11 +188,11 @@ export function useGameController(seed: number, settings: GameSettings, paused: 
   const gameStartedAtRef = useRef(Date.now());
   const firstCaptureFiredRef = useRef(false);
 
-  const setAndPersist = useCallback((s: GameState) => {
+  const setAndPersist = useCallback((s: GameState, savedGame = s) => {
     setState(s);
     stateRef.current = s;
     saveGame('classic', {
-      game: s,
+      game: savedGame,
       seed: seedRef.current,
       dealStream: prngRef.current.getSeed(),
       botStream: botPrngRef.current.getSeed(),
@@ -485,7 +485,11 @@ export function useGameController(seed: number, settings: GameSettings, paused: 
       });
     }
 
-    setAndPersist(next);
+    // PLACE ends the turn immediately (Law 2). Keep the placer on screen
+    // during the hold, but resume at the next eligible seat even if paused.
+    // With no next seat, leave the hand/round transition to advance as usual.
+    const nextSeat = next.lastAction === 'place' ? findNextPlayerWithCards(next, true) : null;
+    setAndPersist(next, nextSeat === null ? next : { ...next, currentPlayer: nextSeat });
     setBotViz(null);
     botBusyRef.current = false;
 

@@ -1,23 +1,15 @@
 import { motion, useReducedMotion } from 'motion/react';
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type Ref, type CSSProperties, type RefObject } from 'react';
 import type { Card, CaptureGroup, Combination, ComboSlot } from '../../engine/types';
 import { C } from '../../config/colors';
 import { FONTS } from '../../config/fonts';
-import { MOMENTS } from '../../game/useGameController';
+import { MOMENTS, cardLabel, cardPoints } from '../../game/useGameController';
 import { CardComponent } from '../Card';
-import { Fade, FlyingCard, Tag, TextButton, type Flight } from './pieces';
+import { Fade, FlyingCard, TextButton, type Flight } from './pieces';
 import { centreOf, type Point } from './moments';
-import { overlap } from './tableFit';
-import { cardPointsLine, sourceTags } from './words';
+import { sourceTags } from './words';
 
-// The capture tray (GB2): BASE, COMBO 1, COMBO 2, COMBO 3 as capture-slot
-// cards, each staged card tagged HAND (outlined) or TABLE (solid). Yours
-// shows while you build, with RESET, the points preview and SUBMIT, in gold.
-// An opponent's capture replays in it for about two seconds, edged and
-// labelled in the opponent's colour, slot by slot as the opponent built it.
-// When you SUBMIT, the tray plays YC1: its chrome fades, the cards fly to
-// your race bar one after another, and the points pop and drop into your score.
-
+// D-015 shares the well geometry between building, coaching and both capture animations.
 const SLOT_KEYS: ComboSlot[] = ['base', 'combo1', 'combo2', 'combo3'];
 const SLOT_LABELS: Record<ComboSlot, string> = { base: 'BASE', combo1: 'COMBO 1', combo2: 'COMBO 2', combo3: 'COMBO 3' };
 
@@ -40,7 +32,7 @@ interface BuildProps {
   onSubmit: () => void;
   slotRefs: RefObject<(HTMLDivElement | null)[]>;
   /** Each slot's column, label included (TU2's HAND and TABLE step lights the first two). */
-  columnRefs?: RefObject<(HTMLDivElement | null)[]>;
+  columnRefs?: RefObject<HTMLDivElement | null>[];
   submitWrapRef: Ref<HTMLDivElement>;
   resetWrapRef: Ref<HTMLDivElement>;
 }
@@ -70,27 +62,10 @@ interface CaptureProps {
 
 export type CaptureTrayProps = BuildProps | ReplayProps | CaptureProps;
 
-function StagedCards({ cards, onTap, flyTo }: { cards: Card[]; onTap?: (id: string) => void; flyTo: Point | null }) {
-  const calm = useReducedMotion();
-  const exit = flyTo && !calm ? { x: flyTo.x, y: flyTo.y, scale: 0.4, opacity: 0 } : { opacity: 0 };
-  const o = overlap(cards.length);
-  return (
-    <div style={{ display: 'flex' }}>
-      {cards.map((c, i) => (
-        <motion.div key={c.id} exit={exit} transition={{ duration: 0.45, ease: 'easeIn' }}
-          onClick={onTap ? (e) => { e.stopPropagation(); onTap(c.id); } : undefined}
-          style={{ marginLeft: i > 0 ? -o : 0, cursor: onTap ? 'pointer' : 'default', position: 'relative', zIndex: i }}>
-          <CardComponent card={c} size="slot" />
-        </motion.div>
-      ))}
-    </div>
-  );
-}
-
 /** YC1's cards: each hops out of the tray and flies to your bar, 60 ms after the one before. */
 function CapturedCards({ cards, startIndex, count, target }: { cards: Card[]; startIndex: number; count: number; target: () => Point | null }) {
   const yc = MOMENTS.yourCapture;
-  const o = overlap(cards.length);
+  const o = cards.length > 1 ? Math.max(0, 29 - 32 / (cards.length - 1)) : 0;
   return (
     <div style={{ display: 'flex' }}>
       {cards.map((c, i) => {
@@ -112,56 +87,6 @@ function CapturedCards({ cards, startIndex, count, target }: { cards: Card[]; st
         );
       })}
     </div>
-  );
-}
-
-function SlotColumn({ label, labelColour, fade, compact, columnRef, children }: {
-  label: string; labelColour: string; fade?: number; compact?: boolean; columnRef?: (el: HTMLDivElement | null) => void; children: ReactNode;
-}) {
-  return (
-    <div ref={columnRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: compact ? 2 : 4, minWidth: 0 }}>
-      <Fade out={fade !== undefined} duration={fade ?? 0}>
-        <span style={{ fontFamily: FONTS.sans, fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', color: labelColour, whiteSpace: 'nowrap' }}>{label}</span>
-      </Fade>
-      {children}
-    </div>
-  );
-}
-
-/** A filled box: its frame can fade (YC1) while the cards on it stay. */
-function FilledBox({ edge, hovered, boxRef, fade, children }: { edge: string; hovered?: boolean; boxRef?: (el: HTMLDivElement | null) => void; fade?: number; children: ReactNode }) {
-  return (
-    <div ref={boxRef} style={{ position: 'relative', width: '100%', height: 96, boxSizing: 'border-box' }}>
-      <Fade out={fade !== undefined} duration={fade ?? 0} style={{
-        position: 'absolute', inset: 0, border: `1px solid ${edge}`, outline: hovered ? `1px solid ${C.classicGold}` : undefined,
-        borderRadius: 6, background: C.surface.classic,
-      }} />
-      <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function EmptyBox({ hovered, boxRef, fade, children }: { hovered?: boolean; boxRef?: (el: HTMLDivElement | null) => void; fade?: number; children: ReactNode }) {
-  return (
-    <div ref={boxRef} style={{ width: '100%', height: 96 }}>
-      <Fade out={fade !== undefined} duration={fade ?? 0} style={{
-        width: '100%', height: 96, boxSizing: 'border-box', border: `1.5px dashed ${C.line.classic}`, outline: hovered ? `1px solid ${C.classicGold}` : undefined,
-        borderRadius: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 6,
-        fontFamily: FONTS.sans, fontSize: 10, fontWeight: 600, lineHeight: 1.25, color: C.muted.classic,
-      }}>
-        {children}
-      </Fade>
-    </div>
-  );
-}
-
-function Tags({ groups, fade }: { groups: readonly CaptureGroup[]; fade?: number }) {
-  return (
-    <Fade out={fade !== undefined} duration={fade ?? 0} style={{ display: 'flex', gap: 3 }}>
-      {sourceTags(groups).map((t) => <Tag key={t.source} solid={t.source === 'board'}>{t.label}</Tag>)}
-    </Fade>
   );
 }
 
@@ -202,164 +127,193 @@ function PointsPop({ points, target }: { points: number; target: () => Point | n
   );
 }
 
-export function CaptureTray(props: CaptureTrayProps) {
-  if (props.mode === 'replay') {
-    const { combination, name, colour, points, cards, flyTo } = props;
-    return (
-      <div style={{ boxSizing: 'border-box', padding: '10px 10px 12px', background: C.surface.classic, border: `2px solid ${colour}`, borderRadius: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-          <span style={{ fontFamily: FONTS.sans, fontSize: 11, fontWeight: 700, letterSpacing: '0.16em', color: colour }}>{name.toUpperCase()}'S CAPTURE</span>
-          <span style={{ fontFamily: FONTS.sans, fontSize: 11, fontWeight: 600, color: C.muted.classic, whiteSpace: 'nowrap' }}>Going to {name}…</span>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
-          {SLOT_KEYS.map((key) => {
-            if (key === 'base') {
-              const base = combination.base;
-              return (
-                <SlotColumn key={key} label="BASE" labelColour={colour}>
-                  <FilledBox edge={colour}>
-                    {base && <StagedCards cards={[base]} flyTo={flyTo} />}
-                    <Tag>HAND</Tag>
-                  </FilledBox>
-                </SlotColumn>
-              );
-            }
-            const groups = combination[key];
-            if (groups.length === 0) {
-              return (
-                <SlotColumn key={key} label={SLOT_LABELS[key]} labelColour={C.muted.classic}>
-                  <EmptyBox>Empty</EmptyBox>
-                </SlotColumn>
-              );
-            }
-            return (
-              <SlotColumn key={key} label={`${SLOT_LABELS[key]} ✓`} labelColour={C.muted.classic}>
-                <FilledBox edge={C.line.classic}>
-                  <StagedCards cards={groups.map((g) => g.card)} flyTo={flyTo} />
-                  <Tags groups={groups} />
-                </FilledBox>
-              </SlotColumn>
-            );
-          })}
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, padding: '0 2px' }}>
-          <span style={{ fontFamily: FONTS.display, fontSize: 24, lineHeight: 1, color: C.ink.classic }}>+{points}</span>
-          <span style={{ fontFamily: FONTS.sans, fontSize: 12, color: C.muted.classic, textAlign: 'right' }}>{cardPointsLine(cards)}</span>
-        </div>
-      </div>
-    );
-  }
+const columns: CSSProperties = {
+  display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 5,
+  fontFamily: FONTS.sans, fontWeight: 700, fontSize: 11, lineHeight: '13px', textAlign: 'center',
+};
+const well: CSSProperties = {
+  width: '100%', height: 62, marginTop: 4, borderRadius: 7, boxSizing: 'border-box', padding: 0,
+  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3,
+  font: 'inherit', color: C.ink.classic, letterSpacing: 0, background: C.tray,
+};
+const tag: CSSProperties = { fontSize: 11, lineHeight: '12px', letterSpacing: '-0.5px', whiteSpace: 'nowrap' };
 
-  if (props.mode === 'capture') {
-    const { combination, baseSide, points, barTarget, scoreTarget } = props;
-    const fade = MOMENTS.yourCapture.chromeOut / 1000;
-    const filled = [combination.combo1, combination.combo2, combination.combo3];
-    const count = (combination.base ? 1 : 0) + filled.reduce((n, g) => n + g.length, 0);
-    // Each card's place in the flight order: the base, then the combos in slot order.
-    const startOf: Record<ComboSlot, number> = { base: 0, combo1: 0, combo2: 0, combo3: 0 };
-    startOf.combo1 = combination.base ? 1 : 0;
-    startOf.combo2 = startOf.combo1 + combination.combo1.length;
-    startOf.combo3 = startOf.combo2 + combination.combo2.length;
-    return (
-      <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <Fade out duration={fade}>
-          <span style={{ fontFamily: FONTS.sans, fontSize: 11, fontWeight: 700, letterSpacing: '0.16em', color: C.muted.classic }}>YOUR CAPTURE</span>
-        </Fade>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
-          {SLOT_KEYS.map((key) => {
-            if (key === 'base') {
-              const base = combination.base;
-              return (
-                <SlotColumn key={key} label="BASE" labelColour={C.classicGold} fade={fade}>
-                  <FilledBox edge={C.classicGold} fade={fade}>
-                    {base && <CapturedCards cards={[base]} startIndex={startOf.base} count={count} target={barTarget} />}
-                    <Fade out duration={fade}><Tag solid={baseSide === 'board'}>{baseSide === 'board' ? 'TABLE' : 'HAND'}</Tag></Fade>
-                  </FilledBox>
-                </SlotColumn>
-              );
-            }
-            const groups = combination[key];
-            if (groups.length === 0) {
-              return (
-                <SlotColumn key={key} label={SLOT_LABELS[key]} labelColour={C.muted.classic} fade={fade}>
-                  <EmptyBox fade={fade}>Optional<span style={{ fontWeight: 400 }}>{baseSide === 'board' ? 'needs a hand card' : 'needs a table card'}</span></EmptyBox>
-                </SlotColumn>
-              );
-            }
-            return (
-              <SlotColumn key={key} label={`${SLOT_LABELS[key]} ✓`} labelColour={C.muted.classic} fade={fade}>
-                <FilledBox edge={C.line.classic} fade={fade}>
-                  <CapturedCards cards={groups.map((g) => g.card)} startIndex={startOf[key]} count={count} target={barTarget} />
-                  <Tags groups={groups} fade={fade} />
-                </FilledBox>
-              </SlotColumn>
-            );
-          })}
-        </div>
-        <Fade out duration={fade} style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 2 }}>
-          <TextButton label="RESET" onClick={() => {}} disabled />
-          <div style={{ flex: 1, textAlign: 'center', fontFamily: FONTS.sans, fontSize: 13, fontWeight: 700, color: C.ink.classic }}>+{points} so far</div>
-          <TextButton label="SUBMIT" primary wide onClick={() => {}} />
-        </Fade>
-        <PointsPop points={points} target={scoreTarget} />
-      </div>
-    );
-  }
+function groupsAt(combination: Combination, key: ComboSlot, side: BuildProps['baseSide']): CaptureGroup[] {
+  if (key !== 'base') return combination[key];
+  return combination.base ? [{ card: combination.base, source: side ?? 'hand' }] : [];
+}
 
-  const { build, baseSide, valid, canSubmit, points, ghost, hoveredSlot, compact, onRemove, onReset, onSubmit, slotRefs, columnRefs, submitWrapRef, resetWrapRef } = props;
-  const needs = baseSide === 'board' ? 'needs a hand card' : 'needs a table card';
-  const setSlotRef = (i: number) => (el: HTMLDivElement | null) => { slotRefs.current[i] = el; };
-  const setColumnRef = (i: number) => (el: HTMLDivElement | null) => { if (columnRefs) columnRefs.current[i] = el; };
-  const nothing = () => {};
-
+function Replay({ combination, name, colour, points, flyTo }: ReplayProps) {
+  const calm = useReducedMotion();
+  const exit = flyTo && !calm ? { x: flyTo.x, y: flyTo.y, scale: 0.4, opacity: 0 } : { opacity: 0 };
+  const [narrow, setNarrow] = useState(() => window.innerWidth <= 345);
+  useLayoutEffect(() => {
+    const resize = () => setNarrow(window.innerWidth <= 345);
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 6 : 8 }}>
-      <span style={{ fontFamily: FONTS.sans, fontSize: 11, fontWeight: 700, letterSpacing: '0.16em', color: C.muted.classic }}>YOUR CAPTURE</span>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
-        {SLOT_KEYS.map((key, i) => {
-          const hovered = hoveredSlot === key;
-          if (key === 'base') {
-            const base = build.base;
-            return (
-              <SlotColumn key={key} label="BASE" labelColour={C.classicGold} compact={compact} columnRef={setColumnRef(i)}>
-                {base ? (
-                  <FilledBox edge={C.classicGold} hovered={hovered} boxRef={setSlotRef(i)}>
-                    <StagedCards cards={[base]} onTap={onRemove} flyTo={null} />
-                    <Tag solid={baseSide === 'board'}>{baseSide === 'board' ? 'TABLE' : 'HAND'}</Tag>
-                  </FilledBox>
-                ) : (
-                  <EmptyBox hovered={hovered} boxRef={setSlotRef(i)}>Empty</EmptyBox>
-                )}
-              </SlotColumn>
-            );
-          }
-          const groups = build[key];
-          if (groups.length === 0) {
-            return (
-              <SlotColumn key={key} label={SLOT_LABELS[key]} labelColour={C.muted.classic} compact={compact} columnRef={setColumnRef(i)}>
-                <EmptyBox hovered={hovered} boxRef={setSlotRef(i)}>
-                  {ghost || !build.base ? 'Empty' : <>Optional<span style={{ fontWeight: 400 }}>{needs}</span></>}
-                </EmptyBox>
-              </SlotColumn>
-            );
-          }
+    <div role="group" aria-label="Opponent capture" style={{ height: 105, fontFamily: FONTS.sans, color: colour }}>
+      <div style={{
+        display: 'inline-block', background: C.turn, borderRadius: 5, padding: '0 7px',
+        fontSize: 11, fontWeight: 700, lineHeight: '20px', letterSpacing: '0.08em',
+      }}>{name.toUpperCase()}'S CAPTURE · +{points}</div>
+      <div style={{ ...columns, marginTop: 6 }}>
+        {SLOT_KEYS.map((key) => {
+          const groups = groupsAt(combination, key, 'hand');
+          const long = groups.length > 2;
           return (
-            <SlotColumn key={key} label={valid[key] ? `${SLOT_LABELS[key]} ✓` : SLOT_LABELS[key]} labelColour={C.muted.classic} compact={compact} columnRef={setColumnRef(i)}>
-              <FilledBox edge={C.line.classic} hovered={hovered} boxRef={setSlotRef(i)}>
-                <StagedCards cards={groups.map((g) => g.card)} onTap={onRemove} flyTo={null} />
-                <Tags groups={groups} />
-              </FilledBox>
-            </SlotColumn>
+            <div key={key}>
+              <div style={{ background: C.turn, borderRadius: 4 }}>{SLOT_LABELS[key]}</div>
+              <div style={{ ...well, border: `1px ${groups.length ? 'solid' : 'dashed'} ${colour}`, background: C.turn }}>
+                {groups.length === 0 ? '—' : (
+                  <>
+                    <div style={{
+                      display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center',
+                      gap: long ? '1px 3px' : 4, width: '100%', height: 40,
+                    }}>
+                      {groups.map(({ card }) => (
+                        <motion.div key={card.id} exit={exit} transition={{ duration: 0.45, ease: 'easeIn' }}>
+                          {long ? <span style={{ whiteSpace: 'nowrap' }}>{card.rank}<b style={{ color: C.classicGold }}>+{cardPoints(card)}</b></span>
+                            : <CardComponent card={card} size="slot" width={narrow ? 26 : 29} height={narrow ? 36 : 40} />}
+                        </motion.div>
+                      ))}
+                    </div>
+                    <div style={tag}>
+                      {key === 'base' ? 'Hand' : 'Table'}
+                      {!long && groups.map(({ card }) => <span key={card.id}> +{cardPoints(card)}</span>)}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
           );
         })}
       </div>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: compact ? 0 : 2 }}>
-        <TextButton label="RESET" onClick={ghost ? nothing : onReset} disabled={ghost} wrapRef={resetWrapRef} />
-        <div style={{ flex: 1, textAlign: 'center', fontFamily: FONTS.sans, fontSize: 13, fontWeight: 700, color: C.ink.classic }}>
-          {!ghost && build.base ? `+${points} so far` : ''}
-        </div>
-        <TextButton label="SUBMIT" primary wide onClick={ghost ? nothing : onSubmit} disabled={ghost || !canSubmit} wrapRef={submitWrapRef} />
-      </div>
     </div>
   );
+}
+
+function Faces({ groups }: { groups: CaptureGroup[] }) {
+  if (groups.length > 2) {
+    // A legal sum can use seven cards (four aces and three twos).
+    return (
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '100%', fontSize: 12 }}>
+        {groups.length > 7 ? groups.length + ' cards' : groups.map(({ card }, i) => (
+          <span key={card.id}>{i ? '+' : ''}{card.rank}</span>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: 'flex', gap: 3 }}>
+      {groups.map(({ card }) => <CardComponent key={card.id} card={card} size="slot" />)}
+    </div>
+  );
+}
+
+function Sources({ groups }: { groups: CaptureGroup[] }) {
+  const labels = sourceTags(groups);
+  return <div style={tag}>{labels.length === 2 ? 'Hand + table' : labels[0]?.label}</div>;
+}
+
+/** Inspect without resizing the table or moving drag targets. An incomplete
+ *  build can contain more than a legal combo, so allow a second row. */
+function Inspect({ groups, onRemove }: { groups: CaptureGroup[]; onRemove(id: string): void }) {
+  return (
+    <div style={{
+      position: 'absolute', bottom: 'calc(100% + 4px)', left: 0, right: 0, zIndex: 8, padding: '6px 3px',
+      borderRadius: 10, border: `1px solid ${C.classicGold}`, background: C.turn, display: 'flex',
+      flexWrap: 'wrap', gap: 4, justifyContent: 'center',
+    }}>
+      {groups.map(({ card, source }) => (
+        <button type="button" key={card.id} aria-label={`Remove ${cardLabel(card)} from ${source === 'board' ? 'table' : 'hand'}`}
+          onClick={() => onRemove(card.id)}
+          style={{
+            display: 'grid', justifyItems: 'center', width: 44, padding: '2px 0', gap: 4, cursor: 'pointer',
+            background: 'transparent', color: C.ink.classic, border: 0, fontFamily: FONTS.sans, fontSize: 11,
+          }}>
+          <CardComponent card={card} size="slot" />
+          {source === 'hand' ? 'HAND' : 'TABLE'}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function PlayerTray(props: BuildProps | CaptureProps) {
+  const [opened, setOpened] = useState<ComboKey | null>(null);
+  const build = props.mode === 'build' ? props : null;
+  const capture = props.mode === 'capture' ? props : null;
+  const combination = props.mode === 'build' ? props.build : props.combination;
+  const fade = MOMENTS.yourCapture.chromeOut / 1000;
+  const groups = SLOT_KEYS.map((key) => groupsAt(combination, key, props.baseSide));
+  const count = groups.reduce((n, cards) => n + cards.length, 0);
+  const inspecting = opened && build && !build.ghost && combination[opened].length > 0 ? opened : null;
+  const remove = (id: string) => {
+    setOpened(null);
+    build?.onRemove(id);
+  };
+
+  return (
+    <div role="group" aria-label="Your capture" style={{ position: 'relative', height: 127 }}>
+      {inspecting && <Inspect groups={combination[inspecting]} onRemove={remove} />}
+      <div style={columns}>
+        {SLOT_KEYS.map((key, i) => {
+          const staged = groups[i];
+          const filled = staged.length > 0;
+          const selected = build?.hoveredSlot === key || inspecting === key;
+          const tick = key !== 'base' && filled && (capture || build?.valid[key]);
+          const edge = selected || filled ? C.classicGold : C.ghost;
+          const label = SLOT_LABELS[key];
+          return (
+            <div key={key} ref={build?.columnRefs?.[i]} style={{ minWidth: 0 }}>
+              <Fade out={!!capture} duration={fade} style={{ height: 13, whiteSpace: 'nowrap', color: selected ? C.classicGold : C.ink.classic }}>
+                {label}{tick ? ' ✓' : ''}
+              </Fade>
+              <div ref={(el) => { if (build) build.slotRefs.current[i] = el; }} style={{ position: 'relative' }}>
+                {capture ? (
+                  <div style={{ ...well, background: 'transparent', position: 'relative' }}>
+                    <Fade out duration={fade} style={{ position: 'absolute', inset: 0, background: C.tray, borderRadius: 7, border: `1px solid ${edge}` }} />
+                    {filled && (
+                      <>
+                        <CapturedCards cards={staged.map((g) => g.card)} startIndex={groups.slice(0, i).reduce((n, a) => n + a.length, 0)} count={count} target={capture.barTarget} />
+                        <Fade out duration={fade}><Sources groups={staged} /></Fade>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <button type="button" disabled={!filled || build?.ghost} aria-label={key === 'base' ? (filled ? 'Remove base' : 'Base') : label}
+                    aria-expanded={key === 'base' || !filled ? undefined : inspecting === key}
+                    onClick={() => {
+                      if (key === 'base') remove(staged[0].card.id);
+                      else setOpened(inspecting === key ? null : key);
+                    }}
+                    style={{
+                      ...well, border: `1px ${filled ? 'solid' : 'dashed'} ${edge}`,
+                      outline: selected ? `1px solid ${edge}` : undefined, cursor: filled ? 'pointer' : 'default',
+                      background: selected ? C.turn : C.tray, opacity: 1,
+                    }}>
+                    {filled ? <><Faces groups={staged} /><Sources groups={staged} /></> : !combination.base || build?.ghost ? 'Empty' : 'Optional'}
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <Fade out={!!capture} duration={fade} style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
+        <TextButton label="RESET" onClick={() => { setOpened(null); build?.onReset(); }} disabled={!build || build.ghost} wrapRef={build?.resetWrapRef} />
+        <div style={{ flex: 1, textAlign: 'center', fontFamily: FONTS.sans, fontSize: 13, fontWeight: 700, color: C.ink.classic }}>
+          {!build?.ghost && combination.base ? `+${props.points} so far` : ''}
+        </div>
+        <TextButton label="SUBMIT" primary wide onClick={() => build?.onSubmit()} disabled={!!build && (build.ghost || !build.canSubmit)} wrapRef={build?.submitWrapRef} />
+      </Fade>
+      {capture && <PointsPop points={capture.points} target={capture.scoreTarget} />}
+    </div>
+  );
+}
+
+export function CaptureTray(props: CaptureTrayProps) {
+  return props.mode === 'replay' ? <Replay {...props} /> : <PlayerTray {...props} />;
 }

@@ -1,37 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
-import type { Card } from '../../engine/types';
 import { C } from '../../config/colors';
 import { FONTS } from '../../config/fonts';
 import { getTransition } from '../../config/motion';
-import { CardComponent } from '../Card';
 import { centreOf, type Point } from './moments';
-import { overlap } from './tableFit';
 
 // Small pieces shared by the game board (GB2), its moments, the sheets and Classic Setup (CS1).
-
-/** A still stack of capture-slot cards, overlapped (RE1p's best capture row). */
-export function CardStack({ cards }: { cards: readonly Card[] }) {
-  const o = overlap(cards.length);
-  return (
-    <div style={{ display: 'flex', padding: 2, flexShrink: 0 }}>
-      {cards.map((c, i) => (
-        <div key={c.id} style={{ marginLeft: i > 0 ? -o : 0, position: 'relative', zIndex: i }}>
-          <CardComponent card={c} size="slot" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** The wordmark: STACKED in Abril Fatface at 0.04em, with the "A" in gold. */
-export function Wordmark({ size }: { size: number }) {
-  return (
-    <span style={{ fontFamily: FONTS.display, fontWeight: 400, fontSize: size, letterSpacing: '0.04em', lineHeight: 1, color: C.ink.classic, flexShrink: 0 }}>
-      ST<span style={{ color: C.classicGold }}>A</span>CKED
-    </span>
-  );
-}
 
 /** A 44 x 44 outlined icon button: the way back and the gear (QD1, GB2). */
 export function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
@@ -56,8 +30,8 @@ export function ChevronLeft() {
 export function Gear() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" />
+      <circle cx="12" cy="12" r="3.5" />
+      <path strokeLinejoin="round" d="M9.7 2h4.6l.6 2.7 2.1 1.2 2.6-.8 2.3 4-2 1.9v2l2 1.9-2.3 4-2.6-.8-2.1 1.2-.6 2.7H9.7l-.6-2.7L7 18.1l-2.6.8-2.3-4 2-1.9v-2l-2-1.9 2.3-4 2.6.8 2.1-1.2z" />
     </svg>
   );
 }
@@ -106,31 +80,18 @@ export function PopNumber({ value }: { value: number }) {
   );
 }
 
-/** A small tag: outlined (HAND, PICK) or solid with table-colour text (TABLE, PICKED). */
-export function Tag({ solid, children }: { solid?: boolean; children: ReactNode }) {
-  const colour = C.ink.classic;
-  return (
-    <span style={{
-      padding: '1px 5px', borderRadius: 3, fontFamily: FONTS.sans, fontSize: 9, fontWeight: 700, letterSpacing: '0.08em', lineHeight: 1.3, whiteSpace: 'nowrap',
-      border: `1px solid ${colour}`, background: solid ? colour : 'transparent', color: solid ? C.classicTable : colour,
-    }}>
-      {children}
-    </span>
-  );
-}
-
 /** RESET (outlined in the text colour) and SUBMIT (gold; off in the muted outline). */
-export function TextButton({ label, onClick, disabled, primary, wide, wrapRef }: {
+export function TextButton({ label, onClick, disabled, primary, wrapRef }: {
   label: string; onClick: () => void; disabled?: boolean; primary?: boolean; wide?: boolean; wrapRef?: Ref<HTMLDivElement>;
 }) {
   return (
     <div ref={wrapRef} style={{ display: 'flex' }}>
       <motion.button type="button" onClick={onClick} disabled={disabled} whileTap={disabled ? undefined : { scale: 0.97 }} transition={getTransition('snappy')} style={{
-        height: 44, padding: wide ? '0 22px' : '0 16px', borderRadius: 6, fontFamily: FONTS.sans, fontSize: 13, fontWeight: 700, letterSpacing: '0.12em',
+        height: 44, width: 86, padding: '0 3px', borderRadius: 9, fontFamily: FONTS.sans, fontSize: 13, fontWeight: 700, letterSpacing: '0.12em',
         cursor: disabled ? 'default' : 'pointer',
         border: primary ? (disabled ? `1px solid ${C.line.classic}` : 'none') : `1px solid ${C.ink.classic}`,
         background: primary && !disabled ? C.classicGold : 'transparent',
-        color: primary ? (disabled ? C.muted.classic : C.classicTable) : C.ink.classic,
+        color: primary ? (disabled ? C.muted.classic : C.onGold) : C.ink.classic,
       }}>
         {label}
       </motion.button>
@@ -143,13 +104,13 @@ export function TextButton({ label, onClick, disabled, primary, wide, wrapRef }:
 export function Ghost({ w, h, radius, label, fontSize, twoLines, fade }: {
   w: number; h: number; radius: number; label: string; fontSize: number; twoLines?: boolean; fade?: number;
 }) {
-  const space = label.indexOf(' ');
-  const lines = twoLines && space > 0 ? [label.slice(0, space), label.slice(space + 1)] : [label];
+  const compact = label.endsWith('BASE') ? 'Base' : 'C' + label.slice(-1);
+  const lines = h < 42 || w < 42 ? [compact] : twoLines ? label.split(' ') : [label];
   return (
-    <motion.div animate={{ opacity: fade ? 0 : 1 }} transition={{ duration: fade ?? 0, ease: 'linear' }} style={{
-      width: w, height: h, borderRadius: radius, border: `1.5px dashed ${C.line.classic}`, boxSizing: 'border-box', flexShrink: 0,
+    <motion.div aria-label={label} animate={{ opacity: fade ? 0 : 1 }} transition={{ duration: fade ?? 0, ease: 'linear' }} style={{
+      width: w, height: h, borderRadius: h < 24 ? 3 : radius, border: `1px dashed ${C.ghost}`, boxSizing: 'border-box', flexShrink: 0,
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
-      fontFamily: FONTS.sans, fontSize, fontWeight: 700, lineHeight: 1.2, color: C.muted.classic,
+      fontFamily: FONTS.sans, fontSize, fontWeight: 700, letterSpacing: -0.45, lineHeight: 1, color: C.ghost,
     }}>
       {lines.map((l) => <span key={l}>{l}</span>)}
     </motion.div>

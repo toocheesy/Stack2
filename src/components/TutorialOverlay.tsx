@@ -4,10 +4,11 @@ import { RANK_VALUES, type Card, type Combination } from '../engine/types';
 import { stagedPoints } from '../game/useGameController';
 import { C } from '../config/colors';
 import { FONTS } from '../config/fonts';
+import { PauseAction } from './PausePanel';
 import { CaptureTray } from './board/CaptureTray';
 import { CARD_GLOW, SHEET_DIM } from './board/sheet';
 
-// The tutorial, TU2 Plum Coach (D-007 rulings 79 and 80; S-031): a plum sheet
+// The tutorial, D-015 (rulings 79 and 80): a shared navy sheet
 // with the gold edge and glow, docked to the top or bottom edge away from the
 // part it talks about, over the table dimmed by the table colour at 85% with
 // a spotlight on the part. The spotlight doesn't travel: the old light fades
@@ -50,10 +51,9 @@ interface Rect {
   bottom: number;
 }
 
-/** The light sits 6px outside the part, with a 3px gold edge outside that (TU2). */
-const HOLE_PAD = 6;
-const EDGE = 3;
-const SHEET_H = 272;
+/** Keep the narrowest deck and card outlines inside the viewport. */
+const HOLE_PAD = 2;
+const EDGE = 2;
 
 /** TU2's sample capture: 10♦ from your hand as the base; 6♣ + 4♥ from the table in COMBO 1; +20 so far. */
 function sampleCard(id: string, rank: Card['rank'], suit: Card['suit']): Card {
@@ -95,7 +95,7 @@ function holePath(w: number, h: number, r: Rect): string {
   return `polygon(0px ${h}px, 0px 0px, ${w}px 0px, ${w}px ${h}px, ${x1}px ${h}px, ${x1}px ${y2}px, ${x2}px ${y2}px, ${x2}px ${y1}px, ${x1}px ${y1}px, ${x1}px ${y2}px, ${x1}px ${h}px)`;
 }
 
-// The gold edge: a 3px frame just outside the hole.
+// The gold edge: a frame just outside the hole.
 function edgePath(r: Rect): string {
   const x1 = r.left - HOLE_PAD, y1 = r.top - HOLE_PAD, x2 = r.right + HOLE_PAD, y2 = r.bottom + HOLE_PAD;
   const ox1 = x1 - EDGE, oy1 = y1 - EDGE, ox2 = x2 + EDGE, oy2 = y2 + EDGE;
@@ -140,6 +140,8 @@ export function TutorialOverlay({ visible, currentStep, totalSteps, marks, trayR
   const side = mark.side;
   const isLast = currentStep === totalSteps - 1;
   const measured = rects.length > 0;
+  const dotCount = Math.min(5, totalSteps);
+  const firstDot = Math.max(0, Math.min(currentStep - 2, totalSteps - dotCount));
 
   return (
     <AnimatePresence>
@@ -157,6 +159,7 @@ export function TutorialOverlay({ visible, currentStep, totalSteps, marks, trayR
             {mark.sample && trayRect && (
               <motion.div
                 key="sample"
+                inert
                 aria-hidden="true"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -216,68 +219,40 @@ export function TutorialOverlay({ visible, currentStep, totalSteps, marks, trayR
                 : { y: side === 'top' ? '-110%' : '110%', transition: { duration: 0.26, ease: [0.4, 0, 1, 1] } }}
               transition={calm ? { duration: 0.2, ease: 'linear' } : { duration: 0.34, ease: [0.2, 0.8, 0.2, 1], delay: 0.12 }}
               style={{
-                position: 'absolute', left: 0, right: 0, height: SHEET_H, zIndex: 4, boxSizing: 'border-box',
-                background: C.classicSheet, boxShadow: CARD_GLOW, display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                ...(side === 'top'
-                  ? { top: 0, borderBottom: `2px solid ${C.classicGold}`, borderRadius: '0 0 24px 24px', padding: '24px 20px 14px' }
-                  : { bottom: 0, borderTop: `2px solid ${C.classicGold}`, borderRadius: '24px 24px 0 0', padding: '22px 20px 22px' }),
+                position: 'absolute', left: 8, right: 8, zIndex: 4, boxSizing: 'border-box',
+                background: C.classicSheet, boxShadow: CARD_GLOW, display: 'flex', flexDirection: 'column',
+                padding: '5px 14px 12px', borderRadius: 20, border: `2px solid ${C.classicGold}`,
+                ...(side === 'top' ? { top: 0, marginTop: 'max(7px, env(safe-area-inset-top))' }
+                  : { bottom: 0, marginBottom: 'max(7px, env(safe-area-inset-bottom))' }),
               }}
             >
-              <div style={{ position: 'relative', height: 128 }}>
-                <AnimatePresence initial={false}>
-                  <motion.div
-                    key={currentStep}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0, transition: { duration: 0.16, ease: 'linear' } }}
-                    transition={{ duration: 0.16, ease: 'linear', delay: 0.06 }}
-                    style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', gap: 4 }}
-                  >
-                    <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.14em', color: C.classicSheetMuted }}>STEP {currentStep + 1} OF {totalSteps}</span>
-                    <h2 style={{ margin: 0, fontFamily: FONTS.display, fontWeight: 400, fontSize: 26, lineHeight: 1.1, color: C.classicSheetInk }}>{mark.title}</h2>
-                    <p style={{ margin: 0, fontSize: 15, lineHeight: 1.4, color: C.classicSheetInk }}>{mark.copy}</p>
-                  </motion.div>
-                </AnimatePresence>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: C.classicGold }}>
+                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.14em' }}>STEP {currentStep + 1} OF {totalSteps}</span>
+                <button type="button" onClick={onSkip} style={{
+                  height: 44, minWidth: 44, border: 'none', background: 'transparent', fontFamily: FONTS.sans,
+                  fontWeight: 700, cursor: 'pointer', fontSize: 15, color: C.classicGold,
+                }}>Skip</button>
               </div>
-
-              <div role="group" aria-label="Steps" style={{ display: 'flex', justifyContent: 'center', margin: '0 -4px' }}>
-                {Array.from({ length: totalSteps }, (_, i) => {
-                  const colour = i === currentStep ? C.classicGold : i < currentStep ? C.classicSheetMuted : C.classicSheetLine;
+              <motion.div key={currentStep} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16, ease: 'linear' }} aria-live="polite">
+                <h2 style={{ margin: 0, fontFamily: FONTS.display, fontWeight: 400, fontSize: 'clamp(22px, 6vw, 26px)', lineHeight: 1.1, color: C.classicSheetInk }}>{mark.title}</h2>
+                <p style={{ margin: '4px 0 0', fontSize: 'clamp(14px, 4vw, 16px)', lineHeight: 1.28, color: C.classicSheetMuted }}>{mark.copy}</p>
+              </motion.div>
+              <div role="group" aria-label="Steps" style={{ display: 'flex', justifyContent: 'center' }}>
+                {Array.from({ length: dotCount }, (_, offset) => {
+                  const i = firstDot + offset;
+                  const active = i === currentStep;
                   return (
-                    <button key={i} type="button" aria-label={`Go to step ${i + 1}`} aria-current={i === currentStep ? 'step' : undefined} onClick={() => onJump(i)} style={{
-                      width: 32, height: 44, padding: 0, border: 'none', background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+                    <button key={i} type="button" aria-label={`Go to step ${i + 1}`} aria-current={active ? 'step' : undefined} onClick={() => onJump(i)} style={{
+                      width: 44, height: 44, padding: 0, border: 'none', background: 'transparent', display: 'grid', placeItems: 'center', cursor: 'pointer',
                     }}>
-                      <motion.span
-                        initial={false}
-                        animate={{ scale: i === currentStep && !calm ? 1.4 : 1 }}
-                        transition={{ duration: calm ? 0 : 0.2, ease: 'easeInOut' }}
-                        style={{ width: 10, height: 10, borderRadius: 5, boxSizing: 'border-box', border: `1.5px solid ${colour}`, background: i < currentStep || i === currentStep ? colour : 'transparent' }}
-                      />
+                      <span style={{ width: active ? 20 : 10, height: 10, borderRadius: 5, boxSizing: 'border-box', border: `1.5px solid ${active ? C.classicGold : C.classicSheetMuted}`, background: active ? C.classicGold : 'transparent' }} />
                     </button>
                   );
                 })}
               </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <button type="button" onClick={onSkip} style={{
-                  height: 44, padding: '0 10px', border: 'none', background: 'transparent', fontFamily: FONTS.sans, fontWeight: 700, cursor: 'pointer',
-                  borderRadius: 8, fontSize: 14, color: C.classicSheetInk, textDecoration: 'underline', textUnderlineOffset: 3,
-                }}>
-                  Skip
-                </button>
-                <span style={{ flex: 1 }} />
-                <button type="button" onClick={onPrev} style={{
-                  visibility: currentStep === 0 ? 'hidden' : 'visible', height: 44, padding: '0 18px', border: `1.5px solid ${C.classicSheetInk}`, background: 'transparent',
-                  fontFamily: FONTS.sans, fontWeight: 700, cursor: 'pointer', borderRadius: 8, fontSize: 15, color: C.classicSheetInk,
-                }}>
-                  Back
-                </button>
-                <button type="button" onClick={onNext} style={{
-                  height: 48, minWidth: 112, padding: '0 22px', border: 'none', background: C.classicGold, fontFamily: FONTS.sans, fontWeight: 700, cursor: 'pointer',
-                  borderRadius: 8, fontSize: 16, letterSpacing: '0.02em', color: C.classicTable,
-                }}>
-                  {isLast ? 'Done' : 'Next'}
-                </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {currentStep > 0 && <PauseAction onClick={onPrev}>Back</PauseAction>}
+                <PauseAction primary onClick={onNext}>{isLast ? 'Done' : 'Next'}</PauseAction>
               </div>
             </motion.section>
           </AnimatePresence>

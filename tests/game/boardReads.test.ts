@@ -4,7 +4,7 @@ import { createPRNG } from '../../src/engine/utils/prng';
 import { RANK_VALUES, type Card, type CaptureGroup, type CaptureRecord, type Combination, type GameSettings, type GameState, type Rank, type Suit } from '../../src/engine/types';
 import { baseSourceOf, buildIsValid, cannotJoin, cardLabel, comboIsValid, stagedPoints, tableCardsThatCannotJoin, takeTheTable } from '../../src/game/useGameController';
 import { captureLine, captureWords, moveWords, pointsBreakdown, sourceTags, takeTheTableSentence, worthWords } from '../../src/components/board/words';
-import { tableFit } from '../../src/components/board/tableFit';
+import { boardLayout, tableFit, DECK_RAIL } from '../../src/components/board/tableFit';
 
 // The board's reads (D-007 release 2, part 1): the shading rule, the points
 // preview, Take the Table, and the words around them.
@@ -190,25 +190,30 @@ describe("an opponent's move in words (GB2's speech bubble)", () => {
   });
 });
 
-describe('the table fits its zone (rows wrap; the scale never goes above 1)', () => {
-  // GB2's table at 390: 358 wide, 12px side padding, 228 tall with 50 above and 10 below.
-  const W = 358 - 24;
-  const H = 228 - 60;
-  it('ten cards fit at full size in two rows of five', () => {
-    expect(tableFit(10, W, H)).toBe(1);
-    expect(tableFit(4, W, H)).toBe(1);
-  });
-  it('five across still fits at 375', () => {
-    expect(tableFit(10, 375 - 32 - 24, H)).toBe(1);
-  });
-  it('more rows than fit scale the cards down, never above 1', () => {
-    const s = tableFit(15, W, H);
-    expect(s).toBeLessThan(1);
-    expect(s).toBeGreaterThanOrEqual(0.55);
-    expect(tableFit(52, W, H)).toBe(0.55);
-  });
-  it('an empty or unmeasured zone keeps full size', () => {
-    expect(tableFit(0, W, H)).toBe(1);
-    expect(tableFit(8, 0, 0)).toBe(1);
+describe('D-015 table geometry', () => {
+  it.each([[320, 568], [375, 553], [375, 667], [390, 700], [390, 844], [400, 712], [402, 874]])(
+    'keeps all legal counts visible at %i × %i with the tray open', (w, h) => {
+      const layout = boardLayout(w, h);
+      for (let count = 0; count <= 52; count++) {
+        const { columns, hitWidth, hitHeight, cardWidth, cardHeight, gapX, gapY } = tableFit(count, layout);
+        const rows = Math.ceil(count / columns);
+        expect(columns).toBe(Math.min(6, Math.max(1, count)));
+        if (count > 12) expect(cardWidth).toBeGreaterThanOrEqual(36);
+        expect(hitWidth).toBeGreaterThanOrEqual(Math.max(44, cardWidth));
+        expect(hitHeight).toBeGreaterThanOrEqual(cardHeight);
+        if (count <= 12) expect(hitHeight).toBeGreaterThanOrEqual(44);
+        expect(columns * hitWidth + (columns - 1) * gapX).toBeLessThanOrEqual(w - layout.padX * 2 - 2);
+        expect(rows * hitHeight + (rows - 1) * gapY + DECK_RAIL + 2).toBeLessThanOrEqual(layout.buildTable);
+      }
+    },
+  );
+  it('uses the locked sizes and keeps the tall hand full size', () => {
+    const tall = boardLayout(390, 844);
+    expect(tall.openHand).toEqual(tall.hand);
+    expect(tableFit(4, tall)).toMatchObject({ cardWidth: 64, cardHeight: 89 });
+    expect(tableFit(8, boardLayout(375, 667))).toMatchObject({ cardWidth: 50, cardHeight: 70 });
+    expect(tableFit(12, boardLayout(400, 712))).toMatchObject({ cardWidth: 50, cardHeight: 70 });
+    expect(tableFit(12, boardLayout(375, 553)).cardWidth).toBe(43);
+    expect(tableFit(12, boardLayout(320, 568)).cardWidth).toBe(42);
   });
 });

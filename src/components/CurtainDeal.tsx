@@ -6,12 +6,12 @@ import { C } from '../config/colors';
 // in all). The home screen leaves (HomeScreen's `leaving`: the card drops,
 // the layers follow, the words fade) while a tangerine curtain drops from
 // the top and covers it (160 to 420ms), a cobalt one drops over that (240 to
-// 500ms) and Classic's green room over both (320 to 620ms). The green then
+// 500ms) and Classic's deep cobalt room over both (320 to 620ms). The deep cobalt then
 // fades out over the screen beneath (620 to 880ms, ease-out): Classic Setup
-// or the game board, each on the same green, so it fades in on the green as
-// DD2 draws it. The home and the two brand curtains go the moment the green
+// or the game board, each on cobalt, so it fades in on the deep cobalt as
+// DD2 draws it. The home and the two brand curtains go the moment the deep cobalt
 // has covered them. Under reduce-motion (phone B): two fades, 320ms in all,
-// the home out over 160ms, then the green out over 180ms from 140ms. Only
+// the home out over 160ms, then the deep cobalt out over 180ms from 140ms. Only
 // transform and opacity move. The layer takes every tap while it plays, and
 // `onDone` fires when it ends.
 
@@ -33,7 +33,7 @@ export function CurtainDeal({ onDone, children }: { onDone: () => void; children
   if (calm) {
     return (
       <div style={{ position: 'fixed', inset: 0, zIndex: 500 }}>
-        <motion.div aria-hidden="true" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ delay: 0.14, duration: 0.18, ease: 'linear' }} style={{ ...FULL, background: C.ground.classic }} />
+        <motion.div aria-hidden="true" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ delay: 0.14, duration: 0.18, ease: 'linear' }} style={{ ...FULL, background: C.tile }} />
         <motion.div initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.16, ease: 'linear' }} style={{ ...FULL, pointerEvents: 'none' }}>
           {children}
         </motion.div>
@@ -53,7 +53,7 @@ export function CurtainDeal({ onDone, children }: { onDone: () => void; children
         initial={{ y: '-100%', opacity: 1 }}
         animate={{ y: 0, opacity: 0 }}
         transition={{ y: { ...DROP, delay: 0.32, duration: 0.3 }, opacity: { delay: 0.62, duration: 0.26, ease: 'easeOut' } }}
-        style={{ ...FULL, background: C.ground.classic }}
+        style={{ ...FULL, background: C.tile }}
       />
     </div>
   );

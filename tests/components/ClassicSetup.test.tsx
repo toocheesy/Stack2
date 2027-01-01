@@ -80,11 +80,11 @@ describe('Classic Setup (CS1)', () => {
     fireEvent.click(row('Nina'));
     fireEvent.click(row('Rex'));
     expect(screen.getByText('2 OF 2')).toBeTruthy();
-    expect(screen.getByText('You vs Nina and Rex · first to 300 · seats by coin flip')).toBeTruthy();
+    expect(screen.getByText('You vs Nina and Rex · First to 300 · seats by coin flip')).toBeTruthy();
     expect(screen.getAllByText('PICKED')).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('radio', { name: '500' }));
-    expect(screen.getByText('You vs Nina and Rex · first to 500 · seats by coin flip')).toBeTruthy();
+    expect(screen.getByText('You vs Nina and Rex · First to 500 · seats by coin flip')).toBeTruthy();
 
     const start = screen.getByRole('button', { name: 'DEAL ME IN' }) as HTMLButtonElement;
     expect(start.disabled).toBe(false);
@@ -96,7 +96,7 @@ describe('Classic Setup (CS1)', () => {
     fireEvent.click(row('Calvin'));
     fireEvent.click(row('Nina'));
     fireEvent.click(row('Jett'));
-    expect(screen.getByText('You vs Nina and Jett · first to 300 · seats by coin flip')).toBeTruthy();
+    expect(screen.getByText('You vs Nina and Jett · First to 300 · seats by coin flip')).toBeTruthy();
     fireEvent.click(row('Jett'));
     expect(screen.getByText('Pick two opponents to deal.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'PICK 2 OPPONENTS' })).toBeTruthy();

@@ -16,13 +16,11 @@ vi.hoisted(() => {
   })) as unknown as typeof window.matchMedia;
 });
 
+import { C } from '../../src/config/colors';
 import { RoundEndOverlay } from '../../src/components/RoundEndOverlay';
 import { RANK_VALUES, type Card, type CaptureRecord, type Rank, type RoundStats, type Suit } from '../../src/engine/types';
 
-// RE1p, Score Sheet in Plum (D-007 rulings 70 and 71): the words from its
-// board, one row per player in finishing order, the round's top scorer
-// framed, "Took the Table" on the taker's row, the overtime box, and the
-// countdown that deals the next round at 0 or on CONTINUE.
+// D-015 Gold Round Over. Keep the countdown, order and tags independent of layout.
 
 const SUITS: Record<string, Suit> = { H: 'hearts', D: 'diamonds', C: 'clubs', S: 'spades' };
 function card(id: string): Card {
@@ -77,8 +75,9 @@ describe('the round end sheet (RE1p)', () => {
     expect(screen.getByText('145')).toBeTruthy();
     expect(screen.getAllByText('/ 300')).toHaveLength(3);
     expect(screen.getAllByText('TOP ROUND')).toHaveLength(1);
-    expect(byFullText('Best capture 10 = 6 + 4, +20')).toBeTruthy();
-    expect(byFullText('Best capture K = K, +20')).toBeTruthy();
+    expect(screen.getByLabelText('10 = 6 + 4').textContent).toBe('10 = 6+4');
+    expect(screen.getByLabelText('K = K').textContent).toBe('K = K');
+    expect(screen.getAllByText('+20')).toHaveLength(2);
     expect(screen.getAllByText('Took the Table')).toHaveLength(1);
     expect(screen.getByText('No captures this round')).toBeTruthy();
     expect(screen.queryByText(/Tied at the top/)).toBeNull();
@@ -87,7 +86,7 @@ describe('the round end sheet (RE1p)', () => {
     expect(screen.getByRole('button', { name: 'CONTINUE' })).toBeTruthy();
   });
 
-  it('combos are joined with " and "', () => {
+  it('combos use compact equations with spoken separators', () => {
     render(
       <RoundEndOverlay
         visible
@@ -102,13 +101,13 @@ describe('the round end sheet (RE1p)', () => {
         modeWord="CLASSIC"
       />,
     );
-    expect(byFullText('Best capture 9 = 5 + 4 and 9, +20')).toBeTruthy();
+    expect(screen.getByLabelText('9 = 5 + 4 and 9').textContent).toBe('9 = 5+4 & 9');
     // Rex scored most this round: his row is the framed one.
     const framedName = screen.getByText('TOP ROUND').parentElement!.textContent;
     expect(framedName).toContain('Rex');
   });
 
-  it('phone B: overtime, with the tie box above the rows', () => {
+  it('phone B: overtime in the title, with no separate box', () => {
     render(
       <RoundEndOverlay
         visible
@@ -123,10 +122,8 @@ describe('the round end sheet (RE1p)', () => {
         modeWord="CLASSIC"
       />,
     );
-    expect(screen.getByText('Round 5 is over')).toBeTruthy();
-    expect(screen.getByText('Tied at the top.')).toBeTruthy();
-    expect(screen.getByText('One more round.')).toBeTruthy();
-    expect(screen.getByText('You and Nina both have 310. Round 6 is next.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Tied at 310 · Overtime' })).toBeTruthy();
+    expect(screen.queryByText('Tied at the top.')).toBeNull();
     expect(screen.getAllByText(/^(You|Nina|Rex)$/).map((e) => e.textContent)).toEqual(['You', 'Nina', 'Rex']);
     expect(screen.getByText('TOP ROUND').parentElement!.textContent).toContain('Nina');
     expect(byFullText('Round 6 deals in 10')).toBeTruthy();
@@ -157,15 +154,7 @@ describe('the round end sheet (RE1p)', () => {
     expect(again).toHaveBeenCalledTimes(1);
   });
 
-  // The stack's width from its styles: the first card, then each later card
-  // less its overlap. Each capture-slot card is 40 wide.
-  function stackWidth(): number {
-    const cards = Array.from(document.querySelectorAll<HTMLElement>('div')).filter((d) => d.style.width === '40px' && d.style.height === '56px' && d.style.touchAction === 'none');
-    const wrappers = cards.map((c) => c.parentElement!);
-    return wrappers.reduce((w, el, i) => w + (i === 0 ? 40 : 40 + parseFloat(el.style.marginLeft || '0')), 0);
-  }
-
-  it.each([7, 12])('a best capture of %i cards overlaps as the tray does, so the line keeps its room at 390 wide', (n) => {
+  it.each([7, 12])('a best capture of %i cards keeps every card and complete equation', (n) => {
     const combos = n === 7
       ? [['6C', '4H'], ['8S', '2D'], ['7D', '3C']]
       : [['6C', '4H'], ['8S', '2D'], ['7D', '3C', 'AH', 'AS', 'AD', 'AC', '5S']];
@@ -185,11 +174,28 @@ describe('the round end sheet (RE1p)', () => {
         modeWord="CLASSIC"
       />,
     );
-    const width = stackWidth();
-    expect(width).toBeLessThanOrEqual(72);
-    // At 390 wide the sheet's row is 350 across; past the stack and the 10px gap the line keeps at least 260.
-    expect(350 - width - 10).toBeGreaterThanOrEqual(260);
-    expect(byFullText(`Best capture ${combos.map((c) => c.map((id) => id.slice(0, -1)).join(' + ')).join(' and ').replace(/^/, '10 = ')}, +80`)).toBeTruthy();
+    const row = screen.getByRole('article', { name: 'You' });
+    expect(row.querySelectorAll('.result-stack svg')).toHaveLength(n);
+    const line = '10 = ' + combos.map(c => c.map(id => id.slice(0, -1)).join('+')).join(' & ');
+    expect(row.textContent).toContain(line);
+    expect(row.textContent).toContain('+80');
+  });
+
+  it('keeps the human cobalt in third and distinguishes duplicate seats', () => {
+    render(<RoundEndOverlay
+      visible roundNumber={7} roundStats={[stats(0, null), stats(90, null), stats(90, null)]}
+      overallScores={{ player: 220, bot1: 405, bot2: 405 }} targetScore={300}
+      bot1Personality="beginner" bot2Personality="beginner" onContinue={onContinue}
+      isOvertime modeWord="CLASSIC"
+    />);
+    const rows = screen.getAllByRole('article');
+    expect(rows.map(row => row.getAttribute('aria-label'))).toEqual(['Calvin · 1', 'Calvin · 2', 'You']);
+    expect(screen.getAllByText('TOP ROUND')).toHaveLength(1);
+    expect(rows[0].textContent).toContain('TOP ROUND');
+    const expected = document.createElement('span');
+    expected.style.color = C.results.human;
+    expect(rows[2].style.borderColor).toBe(expected.style.color);
+    expect(screen.getByText('You').parentElement!.style.color).toBe(expected.style.color);
   });
 
   it('a pause over the sheet holds the countdown where it stands', () => {

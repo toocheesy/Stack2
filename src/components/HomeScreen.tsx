@@ -1,20 +1,12 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { type CSSProperties } from 'react';
 import { motion, useReducedMotion, type Transition } from 'motion/react';
 import { C } from '../config/colors';
 import { FONTS } from '../config/fonts';
 import { Gear } from './board/pieces';
 
-// The home screen, HS15 Citrus Press (D-007 rulings 35, 37, 38, 39, 65, 65b,
-// 105): the wordmark with its "A" in cobalt, the gear, the TAKE A SEAT pill
-// and the Stack: Classic's card as the top card of a tilted stack, a
-// tangerine layer tilted left and a cobalt layer tilted right behind it.
-// Classic's card holds CONTINUE (only with a saved game), QUICK MATCH and
-// SET THE TABLE, and grows to hold the third button. The "How to play" pill
-// (release 4, rulings 43, 105, 111) sits between the card and Privacy at the
-// bottom. No playing card (ruling 32). Phone A's
-// values (390 x 844) on phones 760px and taller, phone B's (375 x 667) below
-// that; both show everything with no scrolling.
-//
+import { Wordmark, HouseAce } from './Identity';
+import { CardComponent } from './Card';
+
 // `leaving` plays the home's part of DD2 Curtain Deal (ruling 46): Classic's
 // card drops off the bottom of the screen (300ms, ease-in like a fall), the
 // two layers follow 40 and 80ms behind, tipping a few degrees further, and
@@ -32,18 +24,6 @@ interface Props {
   onHowToPlay: () => void;
 }
 
-// HS15's two phones. The card's height is its minimum: with a saved game it
-// is 24px taller on A and 12px on B to hold CONTINUE, and grows past that
-// only when the three buttons need more. The "How to play" pill follows the
-// card at the gap the board draws (A with a save: 624 - 556; B without: 458
-// - 412), so it moves down as the card grows and stays between the card and
-// Privacy in both states.
-const PHONE_A = { gearTop: 18, wordTop: 74, wordSize: 62, pillTop: 150, stackSide: 34, stackTop: 232, cardHeight: 300, grownBy: 24, cardPadTop: 26, titleSize: 48, howToGap: 68, privacyBottom: 12 };
-const PHONE_B = { gearTop: 12, wordTop: 56, wordSize: 50, pillTop: 116, stackSide: 30, stackTop: 176, cardHeight: 236, grownBy: 12, cardPadTop: 20, titleSize: 40, howToGap: 46, privacyBottom: 6 };
-// Below this height the home takes phone B's values (GameView's compact rule, ruling 99).
-const COMPACT_BELOW = 760;
-
-// DD2: the fall (cubic-bezier(.55, 0, .9, .4)) and the fade (linear, from 60ms).
 const FALL: Transition = { duration: 0.3, ease: [0.55, 0, 0.9, 0.4] };
 const FADE: Transition = { duration: 0.16, delay: 0.06, ease: 'linear' };
 
@@ -52,24 +32,22 @@ type Parts = { rotate?: string | number; x?: string | number; y?: string | numbe
 const unit = (v: string | number | undefined, u: string) => (typeof v === 'number' ? `${v}${u}` : v ?? `0${u}`);
 const rotateThenTranslate = (t: Parts) => `rotate(${unit(t.rotate, 'deg')}) translate(${unit(t.x, 'px')}, ${unit(t.y, 'px')})`;
 
-function useCompact(): boolean {
-  const [height, setHeight] = useState(() => (typeof window !== 'undefined' ? window.innerHeight : 844));
-  useEffect(() => {
-    const onResize = () => setHeight(window.innerHeight);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  return height < COMPACT_BELOW;
-}
-
 const OUTLINED: CSSProperties = {
-  width: '100%', height: 48, borderRadius: 'inherit', border: `1.5px solid ${C.ink.classic}`, background: 'transparent',
-  fontFamily: FONTS.sans, fontSize: 14, fontWeight: 700, letterSpacing: '0.16em', color: C.ink.classic, cursor: 'pointer',
+  width: '100%', height: 'clamp(44px, 6.4dvh, 54px)', borderRadius: 'inherit', border: `1.5px solid ${C.inkOnSurface.brand}`, background: 'transparent',
+  fontFamily: FONTS.sans, fontSize: 14, fontWeight: 700, letterSpacing: '0.16em', color: C.inkOnSurface.brand, cursor: 'pointer',
 };
 
 export function HomeScreen({ hasSave, leaving, onContinue, onQuickMatch, onSetTheTable, onOpenSettings, onHowToPlay }: Props) {
   const calm = !!useReducedMotion();
-  const L = useCompact() ? PHONE_B : PHONE_A;
+  const L = {
+    gearTop: 'clamp(10px, 3dvh, 24px)',
+    wordTop: 'clamp(60px, calc(14dvh - 18px), 106px)',
+    stackSide: 'clamp(20px, 7vw, 35px)',
+    stackTop: 'clamp(165px, calc(32dvh - 12px), 290px)',
+    titleSize: 'clamp(34px, 12vw, 47px)',
+    howToGap: 'clamp(31px, calc(12dvh - 36px), 72px)',
+    privacyBottom: 'max(0px, env(safe-area-inset-bottom))',
+  };
   // The curtain moves the home only in full motion; calm fades it whole.
   const falling = leaving && !calm;
   const fade = { initial: { opacity: 1 }, animate: { opacity: falling ? 0 : 1 }, transition: FADE };
@@ -86,17 +64,15 @@ export function HomeScreen({ hasSave, leaving, onContinue, onQuickMatch, onSetTh
         <Gear />
       </motion.button>
 
-      <motion.h1 {...fade} style={{
-        position: 'absolute', left: 24, top: L.wordTop, margin: 0, fontFamily: FONTS.display, fontWeight: 400, fontSize: L.wordSize, lineHeight: 1, letterSpacing: '0.04em', color: C.ink.brand,
-      }}>
-        ST<span style={{ color: C.accent.brand }}>A</span>CKED
-      </motion.h1>
-
-      <motion.div {...fade} style={{
-        position: 'absolute', left: 24, top: L.pillTop, display: 'inline-flex', alignItems: 'center', height: 30, padding: '0 14px 0 calc(14px + 0.3em)', borderRadius: 999,
-        background: C.surface.brand, fontSize: 13, fontWeight: 700, letterSpacing: '0.3em', color: C.inkOnSurface.brand,
-      }}>
-        TAKE A SEAT
+      <motion.div {...fade} style={{position: 'absolute', top: L.wordTop, left: L.stackSide, right: L.stackSide}}>
+        <h1><span className="sr-only">STACKED</span><Wordmark width="100%" /></h1>
+        <div style={{display:'flex', alignItems:'center', gap: 9, marginTop: 7}}>
+          <HouseAce size={32} />
+          <div style={{padding: '8px 16px', borderRadius: 99, background: C.surface.brand,
+            fontSize: 13, fontWeight: 700, letterSpacing: '0.26em', color: C.inkOnSurface.brand}}>
+            TAKE A SEAT
+          </div>
+        </div>
       </motion.div>
 
       {/* The Stack: the two layers fill the card's box, so they grow with it. */}
@@ -124,23 +100,32 @@ export function HomeScreen({ hasSave, leaving, onContinue, onQuickMatch, onSetTh
             animate={{ y: falling ? 640 : 0 }}
             transition={FALL}
             style={{
-              position: 'relative', minHeight: L.cardHeight + (hasSave ? L.grownBy : 0), boxSizing: 'border-box', padding: `${L.cardPadTop}px 20px 20px`,
-              background: C.classicTable, border: `1.5px solid ${C.classicGold}`, borderRadius: 22,
-              display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10, color: C.ink.classic,
+              position: 'relative', boxSizing: 'border-box', padding: 'clamp(12px, calc(5dvh - 16px), 26px) clamp(14px, 5vw, 22px)',
+              background: C.tile, border: `1.5px solid ${C.classicGold}`, borderRadius: 22,
+              display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 'clamp(9px, 2dvh, 20px)', color: C.inkOnSurface.brand,
             }}
           >
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', position: 'relative' }}>
+              <div aria-hidden="true" style={{position:'absolute', right: '3%', top: '14%', display:'flex', pointerEvents:'none'}}>
+                {([
+                  ['5','hearts',5], ['9','spades',9], ['4','clubs',4],
+                ] as const).map(([rank,suit,value],i) => (
+                  <div key={rank} style={{marginLeft: '-4vw', transform: `translateY(${i===1 ? -3 : 4}px) rotate(${(i-1)*17}deg)`}}>
+                    <CardComponent card={{id:rank+suit, rank,suit,value}} size="slot" width="10vw" height="14vw" insetRank={i < 2} />
+                  </div>
+                ))}
+              </div>
               <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.2em', color: C.classicGold }}>DEAL ME IN</div>
-              <h2 style={{ margin: '2px 0 0', fontFamily: FONTS.display, fontWeight: 400, fontSize: L.titleSize, lineHeight: 1.08, color: C.ink.classic }}>Classic</h2>
+              <h2 style={{ margin: '2px 0 0', fontFamily: FONTS.display, fontWeight: 400, fontSize: L.titleSize, lineHeight: 1.08, color: C.inkOnSurface.brand }}>Classic</h2>
               <div style={{ fontSize: 14, lineHeight: 1.3, color: C.muted.classic }}>Race to the Score</div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, borderRadius: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'clamp(5px, calc(2dvh - 6px), 12px)', borderRadius: 12 }}>
               {hasSave && (
                 <button type="button" onClick={onContinue} style={OUTLINED}>CONTINUE</button>
               )}
               <button type="button" onClick={onQuickMatch} style={{
-                width: '100%', height: 52, borderRadius: 'inherit', border: 'none', background: C.classicGold,
-                fontFamily: FONTS.sans, fontSize: 15, fontWeight: 700, letterSpacing: '0.18em', color: C.classicTable, cursor: 'pointer',
+                width: '100%', height: 'clamp(44px, 7dvh, 59px)', borderRadius: 'inherit', border: 'none', background: C.classicGold,
+                fontFamily: FONTS.sans, fontSize: 15, fontWeight: 700, letterSpacing: '0.18em', color: C.onGold, cursor: 'pointer',
               }}>
                 QUICK MATCH
               </button>

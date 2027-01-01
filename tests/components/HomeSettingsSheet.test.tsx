@@ -57,6 +57,7 @@ describe('the home Settings (ST3 phones B and C)', () => {
     expect(screen.getByText(SWITCH)).toBeTruthy();
     expect(screen.getByText(/Anonymous counts of how the game is played\. No names, no accounts, never sold or used for ads\./)).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Privacy' });
+    expect([link.style.width, link.style.height]).toEqual(['64px', '44px']);
     expect(link.getAttribute('href')).toBe('/privacy.html');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(screen.queryByText('Tutorial')).toBeNull();

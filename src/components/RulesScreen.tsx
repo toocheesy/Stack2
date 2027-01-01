@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import type { Card } from '../engine/types';
 import { C } from '../config/colors';
 import { FONTS } from '../config/fonts';
+import { Wordmark, HouseAce } from './Identity';
 import { CardComponent } from './Card';
 
 // The rules page, "How to play", RP1 Card Stack (D-007 rulings 43, 60, 61,
@@ -110,10 +111,8 @@ export function RulesScreen({ onBack }: Props) {
       >
         <div style={{ padding: '14px 20px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <BackButton onClick={onBack} />
-          <span style={{ fontFamily: FONTS.display, fontWeight: 400, fontSize: 20, lineHeight: 1, letterSpacing: '0.04em', color: C.ink.brand }}>
-            ST<span style={{ color: C.accent.brand }}>A</span>CKED
-          </span>
-          <span style={{ width: 44 }} />
+          <Wordmark width={135} />
+          <HouseAce size={36} />
         </div>
 
         {/* The title on a navy card over the Stack's tilted layers. */}

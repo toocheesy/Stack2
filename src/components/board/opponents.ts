@@ -2,15 +2,9 @@ import type { Difficulty, GameState } from '../../engine/types';
 import { C } from '../../config/colors';
 import { opponentName } from '../../game/useGameController';
 
-/** The opponents' colours (STACKED v2, D-007 rulings 24, 87, 94): Nina azure,
- *  Rex wisteria; Calvin and Jett wear Classic's line colour for now. A colour
- *  follows the bot, never the seat or the pick order. Gold is never a bot's. */
-export const BOT_COLOURS: Record<Difficulty, string> = {
-  beginner: C.line.classic,
-  intermediate: C.botAzure,
-  advanced: C.botWisteria,
-  expert: C.line.classic,
-};
+// Identity follows personality, independent of seating and ranking.
+export const BOT_COLOURS: Record<Difficulty, string> = C.bot;
+export const BOT_SHEET_COLOURS: Record<Difficulty, string> = C.botSheet;
 
 export interface Seat {
   /** The name on the seat; when both seats hold one personality, with its seat number. */

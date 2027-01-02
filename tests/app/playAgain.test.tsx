@@ -24,7 +24,7 @@ import type { GameSettings, GameState } from '../../src/engine/types';
 
 // PLAY AGAIN after CONTINUE (D-007 rulings 72 and 102): CONTINUE on a saved
 // Classic game makes that game's opponents and target App's settings, so
-// GO2's PLAY AGAIN deals what was being played, not Classic's defaults.
+// Black Tie's PLAY AGAIN deals what was being played, not Classic's defaults.
 
 const SEED = 1;
 const settings: GameSettings = {
@@ -71,8 +71,8 @@ describe('PLAY AGAIN after CONTINUE', () => {
     fireEvent.click(screen.getByText('CONTINUE'));
     expect(screen.getAllByText('CLASSIC · 100 · R1 · H1').length).toBeGreaterThanOrEqual(1);
     await advance(10_000);
-    // GO2's headline: the winner's name in her colour, then "wins".
-    expect(screen.getByText((_, el) => el?.tagName === 'H2' && el.textContent === 'Nina wins')).toBeTruthy();
+    // Black Tie uses the winner's name and an exclamation mark.
+    expect(screen.getByRole('heading', { level: 2, name: 'Nina wins!' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /PLAY AGAIN/ }));
     await advance(100);

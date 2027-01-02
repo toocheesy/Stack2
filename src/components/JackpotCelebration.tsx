@@ -30,14 +30,14 @@ export function TakeTheTableBanner({ name, colour, points, cardCount }: {
       exit={calm ? { opacity: 0 } : { opacity: 0, y: -8 }}
       transition={{ duration: 0.2, ease: 'easeOut' }}
       style={{
-        position: 'absolute', left: 14, right: 14, top: 12, zIndex: 6, boxSizing: 'border-box', padding: '16px 14px',
+        position: 'absolute', left: 4, right: 4, top: 0, zIndex: 6, boxSizing: 'border-box', padding: '7px 8px',
         background: C.surface.classic, border: `2px solid ${colour}`, borderRadius: 12, textAlign: 'center',
         display: 'flex', flexDirection: 'column', gap: 4, fontFamily: FONTS.sans,
       }}
     >
-      <span style={{ fontFamily: FONTS.display, fontWeight: 400, fontSize: 28, lineHeight: 1.1, color: colour }}>{name} took the table</span>
+      <span style={{ fontFamily: FONTS.display, fontWeight: 400, fontSize: 'clamp(19px, 5.7vw, 25px)', lineHeight: 1.1, color: colour }}>{name} took the table</span>
       <span style={{ fontSize: 15, fontWeight: 700, color: C.ink.classic }}>
-        <span style={{ fontFamily: FONTS.display, fontWeight: 400, fontSize: 26 }}>+{points}</span> · {cardCount} {cardCount === 1 ? 'card' : 'cards'}
+        <span style={{ fontFamily: FONTS.display, fontWeight: 400, fontSize: 21 }}>+{points}</span> · {cardCount} {cardCount === 1 ? 'card' : 'cards'}
       </span>
     </motion.div>
   );

@@ -24,7 +24,6 @@ import { loadGame, saveGame } from '../../src/game/persistence';
 MotionGlobalConfig.skipAnimations = true;
 import { createInitialState } from '../../src/engine/core/gameState';
 import { botStreamSeed, createPRNG } from '../../src/engine/utils/prng';
-import { C } from '../../src/config/colors';
 import type { Card, Difficulty, GameSettings } from '../../src/engine/types';
 
 // A game saves when it is dealt (D-007 release 4, ruling 110): a Quick Match
@@ -44,7 +43,6 @@ const settings: GameSettings = { targetScore: 300, bot1Personality: 'beginner', 
 const DEAL_SEED = 1;
 const CLASSIC_SEED = 90210;
 
-const rgb = (hex: string) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
 
 async function advance(ms: number) {
   await act(async () => {
@@ -56,11 +54,12 @@ function gameStarts(): unknown[][] {
   return (window.gtag as Mock).mock.calls.filter((c) => c[0] === 'event' && c[1] === 'game_start');
 }
 
-/** The cards on show, by the width of the game's card face: 72 the hand, 54 the table. */
-function facesOf(width: number): string[] {
-  return Array.from(document.querySelectorAll<HTMLElement>('div'))
-    .filter((d) => d.style.backgroundColor === rgb(C.cardFace) && d.style.width === `${width}px`)
-    .map((f) => f.textContent!.match(/^(10|[2-9JQKA])[♠♥♦♣]/)![0]);
+// The visual role stays fixed while card dimensions follow available space.
+function facesOf(size: 'hand' | 'table'): string[] {
+  return Array.from(document.querySelectorAll(`svg[data-card-size="${size}"]`), svg => {
+    const [rank, suit] = svg.getAttribute('aria-label')!.split(' of ');
+    return rank + GLYPH[suit as Card['suit']];
+  });
 }
 const label = (c: Card) => `${c.rank}${GLYPH[c.suit]}`;
 
@@ -112,8 +111,8 @@ describe('a game saves when it is dealt (ruling 110)', () => {
 
     await advance(CURTAIN);
     expect(screen.getByText('YOUR TURN')).toBeTruthy();
-    expect(facesOf(72)).toEqual(dealt.game.hands[0].map(label));
-    expect(facesOf(54)).toEqual(dealt.game.board.map(label));
+    expect(facesOf('hand')).toEqual(dealt.game.hands[0].map(label));
+    expect(facesOf('table')).toEqual(dealt.game.board.map(label));
     const seatsDealt = seats();
     expect(seatsDealt).toEqual([NAMES[dealt.game.settings.bot1Personality], NAMES[dealt.game.settings.bot2Personality]]);
     // Nobody has moved: the save is the deal.
@@ -131,8 +130,8 @@ describe('a game saves when it is dealt (ruling 110)', () => {
     expect(gameStarts()[1][2]).toMatchObject({ mode: 'classic', resumed: true, seed });
     // The same deal: same hands, same table, same seats, your turn again.
     expect(screen.getByText('YOUR TURN')).toBeTruthy();
-    expect(facesOf(72)).toEqual(dealt.game.hands[0].map(label));
-    expect(facesOf(54)).toEqual(dealt.game.board.map(label));
+    expect(facesOf('hand')).toEqual(dealt.game.hands[0].map(label));
+    expect(facesOf('table')).toEqual(dealt.game.board.map(label));
     expect(seats()).toEqual(seatsDealt);
     expect(localStorage.getItem(SAVE_KEY)).toBe(raw);
   });
@@ -150,7 +149,7 @@ describe('a game saves when it is dealt (ruling 110)', () => {
     await advance(5_000);
     expect(screen.getByText('YOUR TURN')).toBeTruthy();
     expect(localStorage.getItem(SAVE_KEY)).toBe(raw);
-    expect(facesOf(72)).toEqual(game.hands[0].map(label));
+    expect(facesOf('hand')).toEqual(game.hands[0].map(label));
   });
 
   it('a game from Classic Setup is saved at its deal too', async () => {

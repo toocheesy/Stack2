@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { Card, ComboSlot, GameState, PlayerIndex } from '../engine/types';
 import {
@@ -7,8 +7,6 @@ import {
   buildIsValid,
   comboIsValid,
   messageLine,
-  opponentName,
-  playerName,
   stagedPoints,
   tableCardsThatCannotJoin,
   takeTheTable,
@@ -32,23 +30,14 @@ import { MessageLine } from './board/MessageLine';
 import { SpeechBubble } from './board/SpeechBubble';
 import { TableZone } from './board/TableZone';
 import { CaptureTray } from './board/CaptureTray';
-import { TakeTheTablePanel } from './board/TakeTheTablePanel';
+import { TakeTheTablePanel, TakeTheTableDetails } from './board/TakeTheTablePanel';
 import { YourBar } from './board/YourBar';
 import { HandRow } from './board/HandRow';
 import { seatOf } from './board/opponents';
-import { moveWords } from './board/words';
+import { boardLayout, TRAY_HEIGHT } from './board/tableFit';
+import { moveWords, shortMoveWords } from './board/words';
 import { centreOf, useMomentPhase, type Point } from './board/moments';
 import { Fade, type Flight } from './board/pieces';
-
-// The game board, GB2 (D-007 release 2): top bar, two opponent seats, the
-// message line, the table, the capture tray while you build or an opponent's
-// capture replays, your race bar and your hand. Gold is yours and the
-// table's; an opponent's things wear its colour. Part 2 adds the moments:
-// your capture (YC1), the last cards landing (Law 6), Take the Table (TT1),
-// and the round end and game over sheets (RE1p, GO2). Part 3 adds the
-// pauses: leaving the game (QD1), the in-game Settings (ST3) and the
-// tutorial (TU2), each a plum sheet over the dimmed game, with the game
-// paused underneath.
 
 type CardSource = 'hand' | 'board';
 
@@ -82,33 +71,43 @@ interface Props {
 const SLOT_KEYS: ComboSlot[] = ['base', 'combo1', 'combo2', 'combo3'];
 const YC = MOMENTS.yourCapture;
 const TT = MOMENTS.takeTheTable;
-// Ruling 99: below this height the board's spacing tightens so the table's
-// cards keep their size with the tray open, down to 667px tall.
-const COMPACT_BELOW = 760;
 
-function useCompact(): boolean {
-  const [height, setHeight] = useState(() => (typeof window !== 'undefined' ? window.innerHeight : 844));
-  useEffect(() => {
-    const onResize = () => setHeight(window.innerHeight);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+// Measure the playable viewport. A resizing browser toolbar changes 100dvh
+// without necessarily changing the device width or the orientation.
+function useBoardLayout() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState(() => boardLayout(window.innerWidth, window.innerHeight));
+  useLayoutEffect(() => {
+    const board = ref.current;
+    if (!board || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setLayout(boardLayout(board.clientWidth, board.clientHeight)));
+    observer.observe(board, { box: 'border-box' });
+    return () => observer.disconnect();
   }, []);
-  return height < COMPACT_BELOW;
+  return { ref, layout };
 }
 
 export function GameView({
   state, isPlayerTurn, botViz, botCombo, lastCapture: lastMove, jackpotInfo, gameOver, actions, onHome, onPlayAgain, pause, onPause, tutorial,
 }: Props) {
   const calm = !!useReducedMotion();
-  const compact = useCompact();
+  const { ref, layout } = useBoardLayout();
   const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const columnRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const baseColumn = useRef<HTMLDivElement>(null);
+  const firstComboColumn = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLDivElement | null>(null);
   // Tutorial zone refs (tableRef above doubles as the Table mark).
   const topBarRef = useRef<HTMLDivElement | null>(null);
   const messageRef = useRef<HTMLDivElement | null>(null);
-  const seatsRef = useRef<HTMLDivElement | null>(null);
+  const railRef = useRef<HTMLDivElement | null>(null);
   const trayRef = useRef<HTMLDivElement | null>(null);
+  // AnimatePresence keeps a closing tray in flow during its exit. Reserve
+  // its space until the node unmounts before bringing the panel back.
+  const [trayMounted, setTrayMounted] = useState(false);
+  const attachTray = useCallback((node: HTMLDivElement | null) => {
+    trayRef.current = node;
+    setTrayMounted(node !== null);
+  }, []);
   const submitWrapRef = useRef<HTMLDivElement | null>(null);
   const resetWrapRef = useRef<HTMLDivElement | null>(null);
   const handRef = useRef<HTMLDivElement | null>(null);
@@ -167,6 +166,7 @@ export function GameView({
   // the drop target of a drag with nothing staged, as your capture flies, and
   // as a ghost under the tutorial so its SUBMIT and RESET marks have a target.
   const trayOpen = building || replay !== null || tutorial.visible || (dragOpen && interactive) || ycShowing;
+  const traySpace = trayOpen || trayMounted;
   const buildValid = useMemo(() => hasBuild && buildIsValid(state), [state, hasBuild]);
   const seats = useMemo(() => ({ 1: seatOf(state, 1), 2: seatOf(state, 2) }), [state]);
 
@@ -196,32 +196,32 @@ export function GameView({
   const points = stagedPoints(build);
 
   const bubble = lastMove && lastMove.player !== 0 && inPlay
-    ? { player: lastMove.player as 1 | 2, words: moveWords(lastMove) }
+    ? { player: lastMove.player as 1 | 2, words: moveWords(lastMove), shortWords: shortMoveWords(lastMove) }
     : null;
   // The base on show has left the opponent's hand (GB2 phone C: 4 → 3).
   const heldBy = (p: 1 | 2) => state.hands[p].length - (replay?.playerIndex === p ? 1 : 0);
   const thinkingBot = botViz && !replay ? botViz.playerIndex : null;
   // While Take the Table plays the label shows nothing (TC's playtest of part 2).
-  const barLabel = tt
-    ? ''
-    : current === 0
-      ? 'YOUR TURN'
-      : thinkingBot === current
-        ? `WAITING FOR ${opponentName(state, current).toUpperCase()}`
-        : `WAITING · ${opponentName(state, current).toUpperCase()}'S TURN`;
+  const barLabel = tt ? '' : current === 0 ? 'YOUR TURN' : `${seats[current].name}'s turn`;
   // MODE · TARGET · R[round] · H[hand].
   const mode = 'CLASSIC';
   const detail = String(target);
 
   // The Take the Table panel: who is in line (from the moment while it plays).
   const panel = useMemo(() => (tt ? { player: tt.winner, cards: tt.cards, points: tt.points } : ttt), [tt, ttt]);
+  const displayName = useCallback((p: PlayerIndex) => p === 0 ? 'You' : seats[p].name, [seats]);
   const panelOthers = useMemo(() => {
     if (!panel) return [];
     const order: PlayerIndex[] = [current, ((current + 1) % 3) as PlayerIndex, ((current + 2) % 3) as PlayerIndex];
-    return order.filter((p) => p !== panel.player).map((p) => playerName(state, p));
-  }, [panel, current, state]);
+    return order.filter((p) => p !== panel.player).map(displayName);
+  }, [panel, current, displayName]);
   const panelColour = panel && panel.player !== 0 ? seats[panel.player as 1 | 2].colour : C.classicGold;
-  const panelShowing = !trayOpen && inPlay && panel !== null;
+  // D-016 owns eligibility. Here only the display priority changes, using
+  // the same hand and last-move checks as messageLine.
+  const moveFeedback = lastMove && lastMove.round === state.currentRound && lastMove.hand === state.handNumber &&
+    (lastMove.rest.length > 0 || (lastMove.player === 0 && !hasBuild &&
+      (lastMove.placed || state.hands[0].length > 0 || lastMove.next !== null)));
+  const panelShowing = !traySpace && inPlay && panel !== null && (tt || !moveFeedback);
 
   // Where the replayed cards fly when the tray closes: to the opponent's seat.
   useLayoutEffect(() => {
@@ -316,13 +316,27 @@ export function GameView({
 
   // ── Render ─────────────────────────────────────────
 
+  // The nine tutorial steps. Steps 3–6 lay the sample capture over the tray.
+  const marks: TutorialMark[] = [
+    { title: 'Your hand.', copy: 'Your cards. Drag one into the capture tray to start a capture, or onto the table to place it.', refs: [handRef], side: 'top' },
+    { title: 'The table.', copy: 'The shared cards. Capture them to score.', refs: [tableRef], side: 'bottom' },
+    { title: 'The capture tray.', copy: 'Put a base card here, from your hand or the table. Then fill up to three combos with cards that add up to it, or match it.', refs: [trayRef], side: 'top', sample: true },
+    { title: 'HAND and TABLE.', copy: 'Every combo needs a card from the other side of your base.', refs: [baseColumn, firstComboColumn], side: 'top', sample: true },
+    { title: 'SUBMIT.', copy: 'Your points show before you press it. A capture keeps your turn going; placing a card ends it.', refs: [submitWrapRef], side: 'top', sample: true },
+    { title: 'RESET.', copy: 'Wrong card? RESET sends everything back where it came from.', refs: [resetWrapRef], side: 'top', sample: true },
+    { title: 'Your opponents.', copy: 'Two opponents race you to the target. Watch beside the deck to see their moves.', refs: [railRef], side: 'bottom' },
+    { title: 'The message line.', copy: 'It tells you the rule that matters right now.', refs: [messageRef], side: 'bottom' },
+    { title: 'The top bar.', copy: "The target score, and the round and hand you're on. The back arrow leaves the game; it stays saved.", refs: [topBarRef], side: 'bottom' },
+  ];
+
   return (
-    <div style={{
-      width: '100vw', height: '100dvh', boxSizing: 'border-box', background: C.ground.classic, color: C.ink.classic,
-      display: 'flex', flexDirection: 'column', padding: compact ? '6px 16px 8px' : '8px 16px 12px',
+    <div ref={ref} style={{
+      width: '100%', height: '100dvh', boxSizing: 'border-box', background: C.ground.classic, color: C.ink.classic,
+      display: 'flex', flexDirection: 'column', padding: `${layout.padY}px ${layout.padX}px`, gap: layout.gap,
       overflow: 'hidden', touchAction: 'none', fontFamily: FONTS.sans,
     }}>
       <TopBar
+        width={layout.width}
         barRef={topBarRef}
         mode={mode}
         detail={detail}
@@ -334,10 +348,12 @@ export function GameView({
         onSettings={() => onPause('settings')}
       />
 
-      <div ref={seatsRef} style={{ display: 'flex', gap: 10, marginTop: compact ? 2 : 4, flexShrink: 0 }}>
+      <div style={{ display: 'flex', gap: 9, flexShrink: 0 }}>
         {([1, 2] as const).map((p) => (
           <OpponentSeat
             key={p}
+            height={layout.seatHeight}
+            narrow={layout.width < 370}
             seatRef={(el) => { seatRefs.current[p] = el; }}
             name={seats[p].name}
             colour={seats[p].colour}
@@ -350,17 +366,35 @@ export function GameView({
         ))}
       </div>
 
-      <MessageLine lineRef={messageRef} text={message} compact={compact} />
+      {panelShowing && panel ? (
+        <div style={{ position: 'relative', flexShrink: 0 }}>
+          <Fade out={tt !== null} duration={(calm ? TT.calm.out : 200) / 1000} delay={tt && !calm ? TT.banner / 1000 : 0}>
+            <TakeTheTablePanel colour={panelColour} count={panel.cards.length} points={panel.points} />
+          </Fade>
+          <AnimatePresence>
+            {tt && ttPhase >= 1 && ttPhase < 3 && (
+              <TakeTheTableBanner
+                key={tt.id}
+                name={displayName(tt.winner)}
+                colour={panelColour}
+                points={tt.points}
+                cardCount={tt.cardCount}
+              />
+            )}
+          </AnimatePresence>
+        </div>
+      ) : <MessageLine lineRef={messageRef} text={message} />}
 
       <TableZone
         zoneRef={tableRef}
-        compact={compact}
+        board={layout}
+        railRef={railRef}
+        trayOpen={traySpace || !!panelShowing}
         cards={shownState.board}
         ghosts={ghosts}
         ghostFade={ycShowing ? (calm ? YC.calm.out : YC.chromeOut) / 1000 : undefined}
         shaded={shaded}
         deckCount={state.deck.length}
-        pillSide={bubble?.player === 1 ? 'right' : 'left'}
         highlighted={hoveredTable}
         draggable={canAct}
         landing={landingMove ? {
@@ -373,11 +407,11 @@ export function GameView({
         onDragMove={(_card, pt) => handleDragMove('board', pt)}
         onDragEnd={(card, pt) => handleDragEnd(card, 'board', pt)}
       >
-        <AnimatePresence>
+        <AnimatePresence mode="wait">
           {bubble && (
             <SpeechBubble
               key={`${bubble.player}:${bubble.words}`}
-              side={bubble.player === 1 ? 'left' : 'right'}
+              shortWords={bubble.shortWords}
               colour={seats[bubble.player].colour}
               name={seats[bubble.player].name}
               words={bubble.words}
@@ -385,17 +419,32 @@ export function GameView({
           )}
         </AnimatePresence>
       </TableZone>
+      {panelShowing && panel && (
+        <Fade out={tt !== null} duration={(calm ? TT.calm.out : 200) / 1000} delay={tt && !calm ? TT.banner / 1000 : 0}
+          style={{
+            height: TRAY_HEIGHT + layout.openHand.height - layout.hand.height, flexShrink: 0,
+            display: 'grid', alignItems: 'center',
+          }}
+        >
+          <TakeTheTableDetails
+            inLine={displayName(panel.player)}
+            colour={panelColour}
+            others={panelOthers}
+            cards={panel.cards}
+          />
+        </Fade>
+      )}
 
       <AnimatePresence initial={false} mode="wait">
         {trayOpen && (
           <motion.div
             key={replay ? `replay-${replay.playerIndex}` : ycShowing ? `capture-${yourCapture!.id}` : 'build'}
-            ref={trayRef}
+            ref={attachTray}
             initial={{ opacity: 0, y: calm ? 0 : 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: replay ? 0.45 : 0.2, ease: 'easeOut' }}
-            style={{ marginTop: compact ? 4 : 8, flexShrink: 0 }}
+            style={{ flexShrink: 0 }}
           >
             {replay ? (
               <CaptureTray
@@ -419,7 +468,6 @@ export function GameView({
             ) : (
               <CaptureTray
                 mode="build"
-                compact={compact}
                 build={build}
                 baseSide={baseSide}
                 valid={valid}
@@ -431,7 +479,7 @@ export function GameView({
                 onReset={actions.resetCombo}
                 onSubmit={handleSubmit}
                 slotRefs={slotRefs}
-                columnRefs={columnRefs}
+                columnRefs={[baseColumn, firstComboColumn]}
                 submitWrapRef={submitWrapRef}
                 resetWrapRef={resetWrapRef}
               />
@@ -440,44 +488,19 @@ export function GameView({
         )}
       </AnimatePresence>
 
-      {panelShowing && panel && (
-        <div style={{ position: 'relative', flexShrink: 0 }}>
-          <Fade out={tt !== null} duration={(calm ? TT.calm.out : 200) / 1000} delay={tt && !calm ? TT.banner / 1000 : 0}>
-            <TakeTheTablePanel
-              inLine={playerName(state, panel.player)}
-              colour={panelColour}
-              others={panelOthers}
-              cards={panel.cards}
-              points={panel.points}
-            />
-          </Fade>
-          <AnimatePresence>
-            {tt && ttPhase >= 1 && ttPhase < 3 && (
-              <TakeTheTableBanner
-                key={tt.id}
-                name={playerName(state, tt.winner)}
-                colour={panelColour}
-                points={tt.points}
-                cardCount={tt.cardCount}
-              />
-            )}
-          </AnimatePresence>
-        </div>
-      )}
-
       <YourBar
         label={barLabel}
         yours={current === 0}
         score={shownScores.player}
         target={target}
-        compact={compact}
+        colour={current === 0 ? C.classicGold : seats[current].colour}
         barRef={barRef}
         scoreRef={scoreRef}
       />
 
       <HandRow
         rowRef={handRef}
-        compact={compact}
+        size={traySpace ? layout.openHand : layout.hand}
         cards={shownState.hands[0]}
         ghosts={ghosts}
         ghostFade={ycShowing ? (calm ? YC.calm.out : YC.chromeOut) / 1000 : undefined}
@@ -524,12 +547,8 @@ export function GameView({
         visible={tutorial.visible}
         currentStep={tutorial.currentStep}
         totalSteps={tutorial.totalSteps}
-        marks={TUTORIAL_MARKS({
-          hand: handRef, table: tableRef, tray: trayRef, columns: columnRefs, submit: submitWrapRef, reset: resetWrapRef,
-          seats: seatsRef, message: messageRef, topBar: topBarRef,
-        })}
+        marks={marks}
         trayRef={trayRef}
-        compact={compact}
         onNext={tutorial.next}
         onPrev={tutorial.prev}
         onSkip={tutorial.dismiss}
@@ -537,36 +556,4 @@ export function GameView({
       />
     </div>
   );
-}
-
-// ─── Tutorial marks: TU2's nine steps (D-007 ruling 79) ───
-// Each step's words, the part it lights, and the edge the sheet docks to,
-// away from the part. Steps 3 to 6 lay the sample capture over the tray.
-
-interface TutorialMarkRefs {
-  hand: React.RefObject<HTMLDivElement | null>;
-  table: React.RefObject<HTMLDivElement | null>;
-  tray: React.RefObject<HTMLDivElement | null>;
-  /** The tray's slot columns; HAND and TABLE lights the first two. */
-  columns: React.RefObject<(HTMLDivElement | null)[]>;
-  submit: React.RefObject<HTMLDivElement | null>;
-  reset: React.RefObject<HTMLDivElement | null>;
-  seats: React.RefObject<HTMLDivElement | null>;
-  message: React.RefObject<HTMLDivElement | null>;
-  topBar: React.RefObject<HTMLDivElement | null>;
-}
-
-function TUTORIAL_MARKS(refs: TutorialMarkRefs): TutorialMark[] {
-  const column = (i: number): React.RefObject<HTMLDivElement | null> => ({ get current() { return refs.columns.current[i] ?? null; } });
-  return [
-    { title: 'Your hand.', copy: 'Your cards. Drag one into the capture tray to start a capture, or onto the table to place it.', refs: [refs.hand], side: 'top' },
-    { title: 'The table.', copy: 'The shared cards. Capture them to score.', refs: [refs.table], side: 'bottom' },
-    { title: 'The capture tray.', copy: 'Put a base card here, from your hand or the table. Then fill up to three combos with cards that add up to it, or match it.', refs: [refs.tray], side: 'top', sample: true },
-    { title: 'HAND and TABLE.', copy: 'Every combo needs a card from the other side of your base.', refs: [column(0), column(1)], side: 'top', sample: true },
-    { title: 'SUBMIT.', copy: 'Your points show before you press it. A capture keeps your turn going; placing a card ends it.', refs: [refs.submit], side: 'top', sample: true },
-    { title: 'RESET.', copy: 'Wrong card? RESET sends everything back where it came from.', refs: [refs.reset], side: 'top', sample: true },
-    { title: 'Your opponents.', copy: 'Two opponents race you to the target. Their moves pop up from their seats.', refs: [refs.seats], side: 'bottom' },
-    { title: 'The message line.', copy: 'It tells you the rule that matters right now.', refs: [refs.message], side: 'bottom' },
-    { title: 'The top bar.', copy: "The target score, and the round and hand you're on. The back arrow leaves the game; it stays saved.", refs: [refs.topBar], side: 'bottom' },
-  ];
 }

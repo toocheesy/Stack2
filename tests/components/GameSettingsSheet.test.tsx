@@ -68,6 +68,7 @@ describe('the in-game Settings (ST3)', () => {
     expect(screen.getByText(SWITCH)).toBeTruthy();
     expect(screen.getByText(/Anonymous counts of how the game is played\. No names, no accounts, never sold or used for ads\./)).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Privacy' });
+    expect([link.style.width, link.style.height]).toEqual(['64px', '44px']);
     expect(link.getAttribute('href')).toBe('/privacy.html');
     expect(screen.queryByText("Your browser's privacy setting turned this off.")).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));

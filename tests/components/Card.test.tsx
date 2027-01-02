@@ -20,19 +20,15 @@ import { CardComponent, type CardSize } from '../../src/components/Card';
 import { C, alpha } from '../../src/config/colors';
 import type { Card } from '../../src/engine/types';
 
-// The locked card (D-007 release 1): each of the four sizes renders at its
-// locked width and height, with the face, ring and stripe colours read from
-// colors.ts; selected adds the 2px outline; a disabled card keeps its size
-// and shows the 40% table shade.
-
+// D-015 uses one face at every size.
 const QUEEN_OF_HEARTS: Card = { id: 'QH', rank: 'Q', suit: 'hearts', value: 12 };
 
 // The locked sizes (tokens.json cardSize; the rings from N4G and GB2).
 const LOCKED: Record<CardSize, { w: number; h: number; ring: number }> = {
   full: { w: 180, h: 252, ring: 5 },
-  hand: { w: 72, h: 100, ring: 3 },
+  hand: { w: 72, h: 100, ring: 2.5 },
   table: { w: 54, h: 76, ring: 2 },
-  slot: { w: 40, h: 56, ring: 2 },
+  slot: { w: 29, h: 40, ring: 1 },
 };
 const SIZES: CardSize[] = ['full', 'hand', 'table', 'slot'];
 
@@ -62,10 +58,8 @@ function divs(root: ParentNode): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>('div'));
 }
 
-function face(root: ParentNode): HTMLElement {
-  const el = divs(root).find((d) => sameColour(d.style.backgroundColor, C.cardFace));
-  if (!el) throw new Error('no card face in the render');
-  return el;
+function face(root: ParentNode) {
+  return root.querySelector('svg')!;
 }
 
 function mentions(shadow: string, hex: string): boolean {
@@ -75,23 +69,26 @@ function mentions(shadow: string, hex: string): boolean {
   return s.includes(`rgb(${c[0]}, ${c[1]}, ${c[2]})`);
 }
 
-describe('the locked card (D-007 release 1)', () => {
+describe('the locked card (D-015)', () => {
   afterEach(cleanup);
 
   for (const size of SIZES) {
-    it(`${size}: locked width and height, with the face, ring and stripes from colors.ts`, () => {
+    it(`${size}: locked width and height, with the face, ring and diagonal seam from colors.ts`, () => {
       const { container } = render(<CardComponent card={QUEEN_OF_HEARTS} size={size} />);
       const f = face(container);
-      expect(f.style.width).toBe(`${LOCKED[size].w}px`);
-      expect(f.style.height).toBe(`${LOCKED[size].h}px`);
+      expect(f.parentElement!.style.width).toBe(`${LOCKED[size].w}px`);
+      expect(f.parentElement!.style.height).toBe(`${LOCKED[size].h}px`);
 
       const shadow = f.style.boxShadow;
       expect(shadow).toContain(`0 0 0 ${LOCKED[size].ring}px`);
       expect(mentions(shadow, C.cardRing)).toBe(true);
 
-      const stripes = divs(f).filter((d) => d.children.length === 0 && d.style.height !== '');
-      expect(stripes.some((d) => sameColour(d.style.backgroundColor, C.classicTable))).toBe(true);
-      expect(stripes.some((d) => sameColour(d.style.backgroundColor, C.classicGoldDeep))).toBe(true);
+      expect(f.querySelectorAll('text')).toHaveLength(1);
+      expect(f.querySelector('text')?.textContent).toBe('Q');
+      expect(f.querySelector('text')?.getAttribute('fill')).toBe(C.suitRed);
+      const seam = Array.from(f.querySelectorAll('path[stroke]'));
+      expect(seam.map(p => p.getAttribute('stroke'))).toEqual([C.suitDark, C.cardRing]);
+      expect(seam.every(p => p.getAttribute('d') === 'M0 74L72 56')).toBe(true);
     });
   }
 
@@ -99,7 +96,24 @@ describe('the locked card (D-007 release 1)', () => {
     const { container } = render(<CardComponent card={QUEEN_OF_HEARTS} size="slot" />);
     const shadow = face(container).style.boxShadow;
     expect(shadow.split(',').length).toBe(1);
-    expect(shadow).toContain('0 0 0 2px');
+    expect(shadow).toContain('0 0 0 1px');
+  });
+
+  it('keeps the rank legible in the final crowded row without taking a second row of hit space', () => {
+    const { container } = render(<CardComponent card={{ ...QUEEN_OF_HEARTS, rank: '10', value: 10 }}
+      size="table" width={36} height={11} hitWidth={44} hitHeight={14} />);
+    const svg = face(container);
+    expect(svg.getAttribute('viewBox')).toBe('0 0 36 11');
+    expect(svg.querySelector('text')?.style.fontSize).toBe('11px');
+    expect(svg.querySelector('text')?.textContent).toBe('10');
+    expect(svg.parentElement!.querySelector('span')?.style.height).toBe('14px');
+  });
+
+  it('a compact face keeps the independent touch width', () => {
+    const {container} = render(<CardComponent card={QUEEN_OF_HEARTS} size="table" width={42} height={58.8} hitWidth={44} />);
+    const box = face(container).parentElement!;
+    expect(box.style.width).toBe('42px');
+    expect(box.querySelector('span')?.style.width).toBe('44px');
   });
 
   it("selected: a 2px outline in Classic's ink", () => {
@@ -114,8 +128,8 @@ describe('the locked card (D-007 release 1)', () => {
   it('disabled: the same size, with the table colour at 40% over the whole card', () => {
     const { container } = render(<CardComponent card={QUEEN_OF_HEARTS} size="table" disabled />);
     const f = face(container);
-    expect(f.style.width).toBe(`${LOCKED.table.w}px`);
-    expect(f.style.height).toBe(`${LOCKED.table.h}px`);
+    expect(f.parentElement!.style.width).toBe(`${LOCKED.table.w}px`);
+    expect(f.parentElement!.style.height).toBe(`${LOCKED.table.h}px`);
     const shade = divs(container).find((d) => sameColour(d.style.backgroundColor, alpha(C.classicTable, 0.4)));
     expect(shade).toBeDefined();
     expect(shade!.style.position).toBe('absolute');

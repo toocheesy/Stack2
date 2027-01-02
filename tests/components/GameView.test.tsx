@@ -66,7 +66,7 @@ describe('the game board (GB2)', () => {
     render(<App />);
     fireEvent.click(screen.getByText('CONTINUE'));
 
-    // The mode line, once visible and once in the top bar's hidden width probe.
+    // The accessible line stays together when the visible text uses two rows.
     expect(screen.getAllByText('CLASSIC · 300 · R1 · H1').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: 'Leave game' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
@@ -80,7 +80,7 @@ describe('the game board (GB2)', () => {
     expect(screen.getByText('DECK 36')).toBeTruthy();
     expect(screen.getByText('YOUR TURN')).toBeTruthy();
     expect(lineOf('You 0 / 300')).toHaveLength(1);
-    expect(screen.queryByText('YOUR CAPTURE')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Your capture' })).toBeNull();
     expect(screen.queryByText('SUBMIT')).toBeNull();
     expect(screen.queryByText(/NICE COMBO|FRESH DECK|LAST ·/)).toBeNull();
   });
@@ -97,7 +97,7 @@ describe('the game board (GB2)', () => {
     saveGame('classic', { game: withBuild('QD'), seed: SEED, dealStream: SEED, botStream: botStreamSeed(SEED) });
     render(<App />);
     fireEvent.click(screen.getByText('CONTINUE'));
-    expect(screen.getByText('YOUR CAPTURE')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Your capture' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'SUBMIT' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -105,8 +105,23 @@ describe('the game board (GB2)', () => {
     saveGame('classic', { game: withBuild(null), seed: SEED, dealStream: SEED, botStream: botStreamSeed(SEED) });
     render(<App />);
     fireEvent.click(screen.getByText('CONTINUE'));
-    expect(screen.getByText('YOUR CAPTURE')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Your capture' })).toBeTruthy();
     expect((screen.getByRole('button', { name: 'SUBMIT' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('gives the last-hand panel the message area until the build opens', () => {
+    const game: GameState = { ...yourTurn(classicSettings), deck: [], handNumber: 4, lastCapturer: 2 };
+    saveGame('classic', { game, seed: SEED, dealStream: SEED, botStream: botStreamSeed(SEED) });
+    const view = render(<App />);
+    fireEvent.click(screen.getByText('CONTINUE'));
+    expect(screen.getByText('TAKE THE TABLE')).toBeTruthy();
+    expect(screen.queryByText(/Last hand: the deck/)).toBeNull();
+    view.unmount();
+    saveGame('classic', { game: { ...game, combination: withBuild('QD').combination }, seed: SEED, dealStream: SEED, botStream: botStreamSeed(SEED) });
+    render(<App />);
+    fireEvent.click(screen.getByText('CONTINUE'));
+    expect(screen.queryByText('TAKE THE TABLE')).toBeNull();
+    expect(screen.getByText(/Kings, queens and jacks/)).toBeTruthy();
   });
 
   it("while Take the Table plays, your bar's turn label shows nothing", async () => {
@@ -120,7 +135,7 @@ describe('the game board (GB2)', () => {
     await advance(300);
     expect(screen.getByText('Rex took the table')).toBeTruthy();
     expect(screen.queryByText('YOUR TURN')).toBeNull();
-    expect(screen.queryByText(/WAITING/)).toBeNull();
+    expect(screen.queryByText(/'s turn$/)).toBeNull();
     await advance(3000);
     expect(screen.getByText('Round 1 is over')).toBeTruthy();
   });

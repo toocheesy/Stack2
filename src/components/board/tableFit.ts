@@ -1,41 +1,54 @@
-import { TABLE_CARD_W } from '../Card';
+// The table reserves this same space for player builds and opponent replays.
+export const TRAY_HEIGHT = 127;
 
-// The table's layout numbers (GB2, tightened for short screens in D-007
-// release 2 part 2, ruling 99): cards at 54 x 76 with an 8px gap across and
-// 10px between rows, inside 12px side padding, the deck pill's row above and
-// a little room below. On a short screen the pill's row and the room below
-// shrink. And the capture-slot stacks' overlap, shared by the tray and the
-// round end sheet.
-export const TABLE_CARD_H = 76;
-const SLOT_CARD_W = 40;
-
-/** How far each capture-slot card in a stack sits over the one before, so a
- *  capture of any size stays about one tray box wide (GB2's tray, RE1p's best
- *  capture): two cards overlap by 16px; more share the 32px past the first. */
-export function overlap(n: number): number {
-  return n <= 2 ? 16 : Math.ceil(SLOT_CARD_W - 32 / (n - 1));
-}
-export const TABLE_GAP_X = 8;
-export const TABLE_GAP_Y = 10;
-export const TABLE_PAD_X = 12;
-const MIN_SCALE = 0.55;
-
-/** The table's padding above (the deck pill's row) and below the cards. */
-export function tablePadding(compact: boolean): { top: number; bottom: number } {
-  return compact ? { top: 30, bottom: 6 } : { top: 34, bottom: 8 };
+/** D-015 uses usable board dimensions, not device or display dimensions. */
+function clamp(low: number, value: number, high: number) {
+  return Math.max(low, Math.min(value, high));
 }
 
-/** The largest scale, 1 at most, at which `n` table cards wrap into rows that
- *  fit a zone `w` wide and `h` tall (today's behaviour kept: rows wrap, the
- *  scale never goes above 1, and never below today's floor). */
-export function tableFit(n: number, w: number, h: number): number {
-  if (n === 0 || w <= 0 || h <= 0) return 1;
-  for (let s = 1; s >= MIN_SCALE - 1e-9; s -= 0.05) {
-    const cw = TABLE_CARD_W * s;
-    const ch = TABLE_CARD_H * s;
-    const cols = Math.max(1, Math.floor((w + TABLE_GAP_X) / (cw + TABLE_GAP_X)));
-    const rows = Math.ceil(n / cols);
-    if (rows * ch + (rows - 1) * TABLE_GAP_Y <= h) return Math.round(s * 100) / 100;
-  }
-  return MIN_SCALE;
+export function boardLayout(width: number, height: number) {
+  const hand = {
+    width: Math.min(.195 * width, 76, .107 * height),
+    height: Math.min(.27 * width, 105, .148 * height),
+  };
+  const openHand = {
+    width: Math.min(hand.width, clamp(45, .15 * height - 40, 76)),
+    height: Math.min(hand.height, clamp(62, .21 * height - 56, 105)),
+  };
+  const padX = clamp(8, .1 * width - 24, 14);
+  const padY = clamp(5, .0625 * height - 30, 9);
+  const seatHeight = clamp(54, .25 * height - 88, 90);
+  const gap = clamp(3, .024 * height - 10.9, 7);
+  // Top bar, seats, two lines for move feedback, tray, race bar, hand.
+  // Plan for the open tray even while closed, keeping hit targets stable.
+  const buildTable = height - 2 * padY - 6 * gap - 44 - seatHeight - 42 - TRAY_HEIGHT - 28 - openHand.height;
+  return { width, height, hand, openHand, padX, padY, seatHeight, gap, buildTable };
+}
+
+export type BoardLayout = ReturnType<typeof boardLayout>;
+
+export const DECK_RAIL = 27;
+
+/** D-015. Always fit the original count including staged placeholders.
+ * Above twelve keep six columns and reduce hit height only once all the
+ * available space has been used (TC exception, 2027-01-01). */
+export function tableFit(count: number, board: BoardLayout) {
+  const { width, height, buildTable, padX } = board;
+  const columns = clamp(1, count, 6);
+  const rows = Math.ceil(count / columns);
+  const available = Math.floor(buildTable - DECK_RAIL - 8);
+  const packed = count > 5;
+  const face = packed
+    ? Math.min(50, Math.max(40, Math.floor((width - 64) / 6)), Math.max(43, .2 * (height - 553) + 43))
+    : Math.min(64, Math.floor(.17 * width));
+  const gapY = count > 12 ? clamp(0, Math.floor((available - rows * 44) / (rows - 1)), 6) : 6;
+  const rowRoom = count > 12 ? Math.floor((available - (rows - 1) * gapY) / rows) : Infinity;
+  const cardHeight = Math.min(face * (packed ? 1.4 : 89 / 64), rowRoom - 3);
+  // Use spare horizontal room to keep the rank and suit legible in
+  // nine short rows. The compact face has its own horizontal artwork.
+  const cardWidth = count > 12 ? Math.max(36, cardHeight / 1.4) : face;
+  const hitWidth = Math.max(44, cardWidth);
+  const hitHeight = Math.min(rowRoom, Math.max(44, cardHeight));
+  const gapX = clamp(0, Math.floor((width - 2 * padX - 10 - hitWidth * columns) / Math.max(1, columns - 1)), packed ? 7 : 10);
+  return { columns, cardWidth, cardHeight, hitWidth, hitHeight, gapX, gapY };
 }

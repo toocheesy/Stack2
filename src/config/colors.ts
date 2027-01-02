@@ -1,66 +1,48 @@
-/** STACKED v2 colour tokens, copied from design/system/tokens.json (D-007 release 1).
- *  One home for every colour: no other file under src holds a colour value
- *  (tests/config/oneColourHome.test.ts). The seven role tokens carry both
- *  themes, brand (Citrus Press) and classic (Emerald Noir); the rest are
- *  named colours. A token nothing uses yet is left out until the release
- *  that uses it. Use the roles by name, never by hex. */
+/** D-015 • Master Design. Keep every application colour here. */
 export const C = {
-  // Role tokens, one value per theme.
-  ground:       { brand: '#FFF4B8', classic: '#064428' },
-  surface:      { brand: '#1E2A44', classic: '#033019' },
-  ink:          { brand: '#1E2A44', classic: '#F0FFF6' },
-  inkOnSurface: { brand: '#FFF4B8', classic: '#F0FFF6' },
-  muted:        { brand: '#4A5470', classic: '#B8F0D2' },
-  accent:       { brand: '#1E5BD8', classic: '#FFC53A' },
-  line:         { brand: '#6B7390', classic: '#B8F0D2' },
-
-  // The brand's two stack colours (HS15, ST3, DD2; D-007 rulings 39, 46, 81):
-  // the layers behind Classic's card on the home screen and behind the home
-  // Settings, and the curtains of the move into Classic. Decoration, never
-  // under text.
+  ground: { brand: '#FFF4B8', classic: '#1E48B8' },
+  surface: { brand: '#1E2A44', classic: '#0D2A6C' },
+  ink: { brand: '#1E2A44', classic: '#FFFDF0' },
+  inkOnSurface: { brand: '#FFF4B8', classic: '#FFFDF0' },
+  muted: { brand: '#4A5470', classic: '#E6EDFF' },
+  accent: { brand: '#1E5BD8', classic: '#FFC53A' },
+  line: { brand: '#6B7390', classic: '#96B5FF' },
   stackUpper: '#FF8A2A',
   stackLower: '#1E5BD8',
-
-  // Classic's named colours. Gold is the player's and the board's; text on it is the table colour.
   classicGold: '#FFC53A',
-  classicGoldDeep: '#A36A00',
-  classicTable: '#033019',
-
-  // Classic's round end sheet and game over card (RE1p, GO2; D-007 rulings 70
-  // to 73): plum, with its own text, labels and lines, and the gold glow
-  // above its gold edge.
-  classicSheet: '#5B2470',
-  classicSheetDeep: '#44195A',
-  classicSheetInk: '#FBF1FF',
-  classicSheetMuted: '#E6D3F2',
-  classicSheetLine: '#C9A6DD',
+  classicTable: '#0C286A',
+  tableCenter: '#173F9D',
+  tile: '#143883',
+  message: '#102D70',
+  tray: '#123687',
+  ghost: '#C4D9FF',
+  turn: '#091C49',
+  onGold: '#17274B',
+  classicSheet: '#101F43',
+  classicSheetDeep: '#091C49',
+  classicSheetInk: '#FFFBEE',
+  classicSheetMuted: '#EBF3FF',
+  classicSheetLine: '#96B5FF',
   classicSheetGlow: '#FFC53A40',
-
-  // The card, the same in every mode.
-  cardFace: '#FFFAF6',
+  dim: '#071B42D9',
+  cardFace: '#FFF6D8',
   cardRing: '#FFC53A',
-  suitDark: '#0A1A12',
-  suitRed: '#D9241C',
-
-  // Bot colours. A bot's colour shows only on its own things. Who wears which is
-  // BOT_COLOURS in src/components/board/opponents.ts: Nina azure, Rex wisteria;
-  // Calvin and Jett wear Classic's line colour for now.
-  botAzure: '#5CC2FF',
-  botWisteria: '#BE96FF',
-  // The wisteria bot's colour on the plum sheet only; everywhere else it stays botWisteria.
-  botWisteriaOnSheet: '#D9C2FF',
+  suitDark: '#10234A',
+  suitRed: '#C91F34',
+  bot: { beginner: '#6AF2D5', intermediate: '#FF93B6', advanced: '#FFAD55', expert: '#DCB2FF' },
+  botSheet: { beginner: '#06665B', intermediate: '#A42759', advanced: '#9A4005', expert: '#6C319C' },
+  results: {
+    human: '#184DBB', trim: '#FFF3B4', stripe: '#245BE0', row: '#FFFDF0', text: '#1B2844',
+    ground: '#181818', ray: '#48433B', stage: '#38342C', ink: '#0E0D0B', ivory: '#FFF5DA',
+    gold: '#FFCF65', buttonStart: '#FFD265', buttonMid: '#FFF1B3', buttonEnd: '#FFC143', step: '#131314',
+  },
 } as const;
 
-/** Drop shadows. cardFull is tokens.json's card-full shadow without its
- *  ring, which Card.tsx adds from cardRing at the size's ring width; cardHand
- *  and cardTable are the hand and table cards' shadows as GB2 draws them, and
- *  bubble is an opponent's speech bubble's (GB2, release 2). The capture-slot
- *  card has no shadow. */
 export const SHADOWS = {
-  cardFull: '0 18px 40px #033019e6',
-  cardHand: '0 10px 18px #021F10E6',
-  cardTable: '0 6px 12px #021F10D9',
-  bubble: '0 6px 14px #021F10D9',
+  cardFull: '0 18px 40px #08153977',
+  cardHand: '0 6px 8px #08153977',
+  cardTable: '0 4px 5px #08153950',
+  bubble: '0 6px 14px #08153977',
 } as const;
 
 /** A colour at an alpha, as an eight-digit hex: alpha(C.ink.classic, 0.5). */

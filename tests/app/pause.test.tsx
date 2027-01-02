@@ -140,9 +140,9 @@ describe('paused means paused (section D)', () => {
     const before = JSON.stringify(savedGame());
     continueGame();
     // The build is in the tray: BASE holds the staged card, from your hand.
-    expect(screen.getByText('YOUR CAPTURE')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Your capture' })).toBeTruthy();
     expect(screen.getByText('HAND')).toBeTruthy();
-    expect(screen.getByText('IN BASE')).toBeTruthy();
+    expect(screen.getByLabelText('IN BASE')).toBeTruthy();
 
     openers.tutorial();
     expect(screen.getByText('STEP 1 OF 9')).toBeTruthy();
@@ -163,8 +163,8 @@ describe('paused means paused (section D)', () => {
     expect(screen.queryByText(/STEP \d OF 9/)).toBeNull();
     expect(screen.queryByText('+20 so far')).toBeNull();
     // The real build is still in the tray, and the save never changed.
-    expect(screen.getByText('YOUR CAPTURE')).toBeTruthy();
-    expect(screen.getByText('IN BASE')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Your capture' })).toBeTruthy();
+    expect(screen.getByLabelText('IN BASE')).toBeTruthy();
     expect(JSON.stringify(savedGame())).toBe(before);
     expect(screen.queryByText('THINKING ···')).toBeNull();
   });

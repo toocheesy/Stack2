@@ -28,6 +28,14 @@ export function moveWords(move: LastMove): string {
   return parts.join(', ') + '.';
 }
 
+/** Preserve the last action if the full recap doesn't fit beside the deck. */
+export function shortMoveWords(move: Pick<LastMove, 'placed' | 'captures'>): string {
+  if (move.placed) return `placed ${cardLabel(move.placed)}.`;
+  const last = move.captures.at(-1);
+  const base = last?.combination.base;
+  return last && base ? `took ${base.rank} (+${last.points}).` : '';
+}
+
 /** A recorded capture's line on the sheets (RE1p, GO2): the base, then each
  *  combo's cards joined with " + ", the combos joined with " and ":
  *  "10 = 6 + 4", "9 = 5 + 4 and 9", "K = K". */

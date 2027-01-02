@@ -5,46 +5,15 @@ import { C, SHADOWS, alpha } from '../config/colors';
 import { FONTS } from '../config/fonts';
 import { getTransition } from '../config/motion';
 
-// The locked card (D-007 Master Design, rulings 8, 8a, 10a, 23a, 23b, 26, 29a,
-// 29b). Four sizes; the geometry is read from the boards: the full card from
-// N4G, the hand, table and capture-slot cards from GB2. Every card in the
-// game is Classic's in release 1. The card never changes in any state: same
-// size, ring, stripes and shadow always.
-
 export type CardSize = 'full' | 'hand' | 'table' | 'slot';
-
-interface CardGeometry {
-  w: number;
-  h: number;
-  radius: number;
-  /** The thick outer ring in card-ring gold, drawn outside the face. */
-  ring: number;
-  /** The two thin stripes across the middle: top edge, thickness and the gap between them. */
-  stripeTop: number;
-  stripe: number;
-  stripeGap: number;
-  /** The centre rank on a patch of the face, the suit under it. */
-  centreTop: number;
-  rank: number;
-  rankPad: number;
-  suit: number;
-  suitLineHeight: number;
-  /** The corner rank and suit (full and hand sizes only): inset from the corner, rank and suit sizes. */
-  corner: { x: number; y: number; rank: number; suit: number } | null;
-  /** The soft deep shadow; the capture-slot card has none. */
-  shadow: string | null;
-}
-
-/** The hand and table cards' locked widths, for layout that fits cards to a
- *  row (GameView's hand rule and six-across fit). */
 export const HAND_CARD_W = 72;
 export const TABLE_CARD_W = 54;
 
-const GEOMETRY: Record<CardSize, CardGeometry> = {
-  full:  { w: 180, h: 252, radius: 20, ring: 5, stripeTop: 118, stripe: 4, stripeGap: 3, centreTop: 66, rank: 92, rankPad: 10, suit: 36, suitLineHeight: 1, corner: { x: 10, y: 10, rank: 28, suit: 20 }, shadow: SHADOWS.cardFull },
-  hand:  { w: HAND_CARD_W, h: 100, radius: 9, ring: 3, stripeTop: 47, stripe: 2, stripeGap: 1.5, centreTop: 22, rank: 36, rankPad: 4, suit: 15, suitLineHeight: 1.1, corner: { x: 5, y: 4, rank: 13, suit: 10 }, shadow: SHADOWS.cardHand },
-  table: { w: TABLE_CARD_W, h: 76, radius: 7, ring: 2, stripeTop: 36, stripe: 2, stripeGap: 1, centreTop: 13, rank: 28, rankPad: 3, suit: 13, suitLineHeight: 1.1, corner: null, shadow: SHADOWS.cardTable },
-  slot:  { w: 40, h: 56, radius: 6, ring: 2, stripeTop: 26, stripe: 1.5, stripeGap: 1, centreTop: 8, rank: 20, rankPad: 2, suit: 10, suitLineHeight: 1.1, corner: null, shadow: null },
+const GEOMETRY = {
+  full: { w: 180, h: 252, radius: 20, ring: 5, shadow: SHADOWS.cardFull },
+  hand: { w: HAND_CARD_W, h: 100, radius: 9, ring: 2.5, shadow: SHADOWS.cardHand },
+  table: { w: TABLE_CARD_W, h: 76, radius: 6, ring: 2, shadow: SHADOWS.cardTable },
+  slot: { w: 29, h: 40, radius: 4, ring: 1, shadow: null },
 };
 
 const MAX_TILT_DEG = 18;
@@ -54,9 +23,12 @@ const SELECTED_OUTLINE = 2;
 export interface CardProps {
   card: CardData;
   size: CardSize;
-  /** Draws the card below its locked size in the same shape and look (the
-   *  hand rule, the table's six-across fit). Never above 1. */
   scale?: number;
+  width?: number | string;
+  height?: number | string;
+  hitWidth?: number;
+  hitHeight?: number;
+  insetRank?: boolean;
   selected?: boolean;
   disabled?: boolean;
   draggable?: boolean;
@@ -65,102 +37,72 @@ export interface CardProps {
   onDragMove?: (point: { x: number; y: number }) => void;
 }
 
-const suitSymbols: Record<string, string> = {
-  hearts: '\u2665', diamonds: '\u2666', clubs: '\u2663', spades: '\u2660',
-};
-const RED_FAMILY = new Set(['hearts', 'diamonds']);
-
-// The ring and the shadow are one box-shadow, as the boards draw them.
-function ringAndShadow(g: CardGeometry): string {
-  const ring = `0 0 0 ${g.ring}px ${C.cardRing}`;
-  return g.shadow ? `${ring}, ${g.shadow}` : ring;
-}
-
-// --- Card Face ----------------------------------------
-
-function CardFace({ card, g }: { card: CardData; g: CardGeometry }) {
-  const suitColour = RED_FAMILY.has(card.suit) ? C.suitRed : C.suitDark;
-  const glyph = (suitSymbols[card.suit] ?? '?') + '\uFE0E';
-  const corner = g.corner && (
-    <>
-      <span style={{ fontFamily: FONTS.display, fontSize: g.corner.rank }}>{card.rank}</span>
-      <span style={{ fontFamily: FONTS.sans, fontSize: g.corner.suit }}>{glyph}</span>
-    </>
-  );
-
-  return (
-    <div style={{
-      position: 'relative', width: g.w, height: g.h, borderRadius: g.radius, overflow: 'hidden',
-      background: C.cardFace, color: suitColour, boxShadow: ringAndShadow(g), flexShrink: 0,
-    }}>
-      {/* Two thin stripes across the middle: the table colour, then the deep gold */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: g.stripeTop, display: 'flex', flexDirection: 'column', gap: g.stripeGap }}>
-        <div style={{ height: g.stripe, background: C.classicTable }} />
-        <div style={{ height: g.stripe, background: C.classicGoldDeep }} />
-      </div>
-
-      {/* Centre rank on a patch of the face, running over the stripes; the suit under it */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: g.centreTop, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        <span style={{ fontFamily: FONTS.display, fontSize: g.rank, lineHeight: 0.95, padding: `0 ${g.rankPad}px`, background: C.cardFace }}>{card.rank}</span>
-        <span style={{ fontFamily: FONTS.sans, fontSize: g.suit, lineHeight: g.suitLineHeight }}>{glyph}</span>
-      </div>
-
-      {g.corner && (
-        <>
-          <div style={{ position: 'absolute', left: g.corner.x, top: g.corner.y, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1 }}>{corner}</div>
-          <div style={{ position: 'absolute', right: g.corner.x, bottom: g.corner.y, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1, transform: 'rotate(180deg)' }}>{corner}</div>
-        </>
-      )}
-    </div>
-  );
-}
-
-// --- Exported Card Component --------------------------
+const [hearts, diamonds, spades, clubs] = ['M50 91C42 79 4 60 4 30C4 1 38 -1 50 20C62 -1 96 1 96 30C96 60 58 79 50 91','M50 2L92 50L50 98L8 50Z','M50 2C43 17 4 35 4 59C4 82 32 88 46 69Q45 85 31 95H69Q55 85 54 69C68 88 96 82 96 59C96 35 57 17 50 2Z','M35 41A21 21 0 1 1 65 41A22 22 0 1 1 55 68Q55 87 70 96H30Q45 87 45 68A22 22 0 1 1 35 41Z'];
+const PIPS = { hearts, diamonds, spades, clubs };
 
 export function CardComponent({
-  card, size, scale = 1, selected, disabled,
+  card, size, scale = 1, selected, disabled, width, height, hitWidth, hitHeight, insetRank,
   draggable, onTap, onDragEnd, onDragMove,
 }: CardProps) {
   const g = GEOMETRY[size];
-  const s = Math.min(1, scale);
-  const ring = g.ring * s;
-
-  const inner = <CardFace card={card} g={g} />;
-
-  // The outer box is the card's layout size; the face inside is drawn at the
-  // locked size and scaled down when the row needs it. Drag moves this box, so
-  // a dragged card tracks the finger whatever its scale.
+  const w = width ?? g.w * scale;
+  const h = height ?? g.h * scale;
+  const s = typeof w === 'number' ? Math.min(1, w / g.w) : 1;
+  // Above twelve cards, a row may be too short for a vertical face.
+  // Use its horizontal space for a readable rank and the same diagonal seam.
+  const compact = size === 'table' && typeof h === 'number' && h < 32 && typeof w === 'number';
+  const ring = compact ? 1 : g.ring * s;
+  const ink = card.suit === 'hearts' || card.suit === 'diamonds' ? C.suitRed : C.suitDark;
+  const ten = card.rank === '10';
+  const label = card.rank + ' of ' + card.suit;
   const wrapStyle: CSSProperties = {
-    position: 'relative',
-    width: g.w * s, height: g.h * s, borderRadius: g.radius * s,
-    touchAction: 'none',
-    cursor: draggable ? 'grab' : disabled ? 'default' : 'pointer',
-    zIndex: 1,
-    flexShrink: 0,
-    // Selected: a 2px outline in Classic's ink, outside the ring (GB2).
+    position: 'relative', width: w, height: h, borderRadius: g.radius * s,
+    touchAction: 'none', flexShrink: 0, zIndex: 1,
+    cursor: draggable ? 'grab' : disabled ? 'default' : onTap ? 'pointer' : undefined,
     outline: selected ? `${SELECTED_OUTLINE}px solid ${C.ink.classic}` : undefined,
     outlineOffset: selected ? ring + 2 : undefined,
   };
-
   const body = (
     <>
-      <div style={s === 1 ? undefined : { width: g.w, height: g.h, transform: `scale(${s})`, transformOrigin: 'top left' }}>
-        {inner}
-      </div>
-      {/* Disabled: the table colour at 40% over the whole card, ring included; nothing else changes. */}
-      {disabled && (
-        <div aria-hidden="true" style={{
-          position: 'absolute', inset: -ring, borderRadius: g.radius * s + ring,
-          background: alpha(C.classicTable, 0.4), pointerEvents: 'none',
-        }} />
-      )}
+      {(hitWidth || hitHeight) && <span aria-hidden="true" style={{
+        position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)',
+        width: hitWidth ?? '100%', height: hitHeight ?? '100%',
+      }} />}
+      <svg data-card-size={size} role="img" aria-label={label} viewBox={compact ? `0 0 ${w} ${h}` : "0 0 72 100"} preserveAspectRatio="none"
+        width="100%" height="100%" style={{
+          display: 'block', borderRadius: 'inherit', background: C.cardFace, pointerEvents: 'none',
+          boxShadow: [`0 0 0 ${ring}px ${C.cardRing}`, g.shadow].filter(Boolean).join(', '),
+        }}>
+        {compact ? (
+          <>
+            <path d={`M15 ${h} L22 0 H${w} V${h}Z`} fill={ink} />
+            <text x={9} y={h/2+4} textAnchor="middle" fill={ink} style={{fontFamily:FONTS.display, fontSize:11, fontWeight:400}}>{card.rank}</text>
+            <path transform={`translate(${w-13} ${h/2-5}) scale(.10)`} d={PIPS[card.suit]} fill={C.cardFace} />
+            <path d={`M15 ${h} L22 0`} stroke={C.suitDark} strokeWidth={2} />
+            <path d={`M15 ${h} L22 0`} stroke={C.cardRing} />
+          </>
+        ) : <>
+        <path d="M0 74L72 56V100H0Z" fill={ink} />
+        <text textAnchor="middle" x={insetRank ? 17 : ten ? 31 : 25} y={insetRank ? 39 : 44}
+          fill={ink} style={{fontFamily: FONTS.display, fontSize: insetRank ? 32 : ten ? 44 : 50,
+            fontWeight: 400, letterSpacing: ten ? '-1.6px' : 0}}>{card.rank}</text>
+        <path transform={insetRank ? 'translate(4.5 70.5) scale(.25)' : 'translate(34.5 63.5) scale(.31)'}
+          d={PIPS[card.suit]} fill={C.cardFace} />
+        <path d="M0 74L72 56" stroke={C.suitDark} strokeWidth="3.1" />
+        <path d="M0 74L72 56" stroke={C.cardRing} strokeWidth="1.6" />
+        </>}
+      </svg>
+      {disabled && <div aria-hidden="true" style={{
+        position: 'absolute', inset: -ring, borderRadius: g.radius * s + ring,
+        background: alpha(C.classicTable, 0.4), pointerEvents: 'none',
+      }} />}
     </>
   );
-
+  const lift = selected ? -SELECTED_LIFT * s : 0;
   if (draggable) {
     return (
       <DraggableWrapper
-        selected={selected}
+        lift={lift}
         onTap={onTap}
         onDragEnd={onDragEnd}
         onDragMove={onDragMove}
@@ -173,7 +115,7 @@ export function CardComponent({
 
   return (
     <motion.div
-      animate={{ y: selected ? -SELECTED_LIFT : 0 }}
+      animate={{ y: lift }}
       transition={getTransition('snappy')}
       onTap={onTap}
       style={wrapStyle}
@@ -184,9 +126,9 @@ export function CardComponent({
 }
 
 function DraggableWrapper({
-  selected, children, onTap, onDragEnd, onDragMove, style,
+  lift, children, onTap, onDragEnd, onDragMove, style,
 }: {
-  selected?: boolean;
+  lift: number;
   children: React.ReactNode;
   onTap?: () => void;
   onDragEnd?: (point: { x: number; y: number }) => void;
@@ -201,7 +143,7 @@ function DraggableWrapper({
       drag
       dragSnapToOrigin
       style={{ ...style, x: dragX, rotate }}
-      animate={{ y: selected ? -SELECTED_LIFT : 0, scale: 1 }}
+      animate={{ y: lift, scale: 1 }}
       whileDrag={{ scale: 1.05, y: -8, zIndex: 100 }}
       transition={getTransition('snappy')}
       onTap={onTap}

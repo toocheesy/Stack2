@@ -23,8 +23,17 @@ html, body {
   user-select: none;
 }
 
+/* Keep viewport-based overlays aligned with the phone board. */
+#root, .phone-curtain, .result-screen {
+  max-width: var(--phone-width);
+  margin-inline: auto;
+}
+
+:root { --phone-width: 440px; }
+
 #root {
-  width: 100vw;
+  position: relative;
+  width: 100%;
   height: 100dvh;
   overflow: hidden;
 }

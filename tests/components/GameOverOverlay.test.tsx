@@ -16,12 +16,13 @@ vi.hoisted(() => {
   })) as unknown as typeof window.matchMedia;
 });
 
+import { C } from '../../src/config/colors';
 import { GameOverOverlay } from '../../src/components/GameOverOverlay';
 import { createInitialState } from '../../src/engine/core/gameState';
 import { createPRNG } from '../../src/engine/utils/prng';
 import { RANK_VALUES, type Card, type CaptureRecord, type GameState, type Rank, type Suit } from '../../src/engine/types';
 
-// GO2, The Crown (D-007 rulings 72 and 73): the words from its board, the
+// D-015, Black Tie: the words from its board, the
 // winner's best capture of the game, the podium with the winner's step in
 // the winner's colour, PLAY AGAIN with the same opponents and target, HOME.
 
@@ -55,7 +56,7 @@ describe('the game over card (GO2)', () => {
     expect(screen.getByText('GAME OVER · 4 ROUNDS')).toBeTruthy();
     expect(screen.getByText('You win!')).toBeTruthy();
     expect(screen.getByText('YOUR BEST CAPTURE')).toBeTruthy();
-    expect(screen.getByText('A = A')).toBeTruthy();
+    expect(screen.getByLabelText('A = A')).toBeTruthy();
     expect(screen.getByText(/\+30/)).toBeTruthy();
     // The podium: 2nd, 1st, 3rd.
     expect(screen.getAllByText(/^(1ST|2ND|3RD)$/).map((e) => e.textContent)).toEqual(['2ND', '1ST', '3RD']);
@@ -80,12 +81,29 @@ describe('the game over card (GO2)', () => {
     });
     render(<GameOverOverlay winner={{ winner: 1 }} state={state} onPlayAgain={() => {}} onHome={() => {}} />);
     expect(screen.getByText('GAME OVER · 5 ROUNDS')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Nina wins');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Nina wins!');
     expect(screen.getByText("NINA'S BEST CAPTURE")).toBeTruthy();
-    expect(screen.getByText('K = K')).toBeTruthy();
+    expect(screen.getByLabelText('K = K')).toBeTruthy();
     expect(screen.queryByText('YOUR BEST CAPTURE')).toBeNull();
     // The podium: You 290 second, Nina 330 first, Rex 210 third (the headline names Nina too).
     expect(screen.getAllByText(/^(You|Nina|Rex)$/).filter((e) => e.closest('h2') === null).map((e) => e.textContent)).toEqual(['You', 'Nina', 'Rex']);
+  });
+
+  it('keeps all 14 cards in a game-best fan and assigns the winning identity to every winner element', () => {
+    const best = record('10D', [['6S', '2H', 'AC', 'AD'], ['3H', '3S', '2D', 'AH', 'AS'], ['3C', '3D', '2S', '2C']], 115);
+    const state = gameOverState({
+      currentRound: 7, overallScores: { player: 210, bot1: 245, bot2: 340 },
+      gameStats: [{ highestCapture: null }, { highestCapture: null }, { highestCapture: best }],
+    });
+    render(<GameOverOverlay winner={{ winner: 2 }} state={state} onPlayAgain={() => {}} onHome={() => {}} />);
+    expect(document.querySelectorAll('.result-fan svg')).toHaveLength(14);
+    expect(screen.getByText('+115')).toBeTruthy();
+    expect(screen.getByText(/WHOLE GAME/)).toBeTruthy();
+    const expected = document.createElement('span');
+    expected.style.color = C.bot.advanced;
+    expect(screen.getByRole('heading', { name: 'Rex wins!' }).style.color).toBe(expected.style.color);
+    expect(screen.getByText('1ST').style.backgroundColor).toBe(expected.style.color);
+    expect(screen.getByText('340').parentElement!.style.color).toBe(expected.style.color);
   });
 
   it('a winner who captured nothing all game shows no best capture block', () => {

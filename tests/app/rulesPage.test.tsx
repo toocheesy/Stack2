@@ -137,14 +137,11 @@ describe('the rules page (RP1)', () => {
     expect(figure.querySelector('figcaption')!.textContent).toBe('+20');
 
     // The game's card: its face at the locked hand size, drawn at 78%.
-    const faces = Array.from(figure.querySelectorAll<HTMLElement>('div')).filter((d) => d.style.backgroundColor === rgb(C.cardFace));
-    expect(faces.map((f) => `${f.style.width} x ${f.style.height}`)).toEqual(Array(4).fill('72px x 100px'));
-    const label = (rank: string, glyph: string) => `${rank}${glyph}︎`.repeat(3);
-    expect(faces.map((f) => f.textContent)).toEqual([label('9', '♠'), label('5', '♥'), label('4', '♣'), label('9', '♦')]);
-    const boxes = faces.map((f) => f.parentElement!.parentElement!);
-    expect(boxes.every((b) => b.style.width === `${72 * 0.78}px` && b.style.height === `${100 * 0.78}px`)).toBe(true);
-    // Hearts and diamonds red, spades and clubs dark.
-    expect(faces.map((f) => f.style.color)).toEqual([rgb(C.suitDark), rgb(C.suitRed), rgb(C.suitDark), rgb(C.suitRed)]);
+    const faces = Array.from(figure.querySelectorAll<SVGSVGElement>('svg[role="img"]'));
+    expect(faces.map(f => f.getAttribute('aria-label'))).toEqual(['9 of spades', '5 of hearts', '4 of clubs', '9 of diamonds']);
+    const boxes = faces.map(f => f.parentElement!);
+    expect(boxes.every(b => b.style.width === `${72 * 0.78}px` && b.style.height === `${100 * 0.78}px`)).toBe(true);
+    expect(faces.map(f => f.querySelector('text')?.getAttribute('fill'))).toEqual([C.suitDark, C.suitRed, C.suitDark, C.suitRed]);
     // The strip is the pill navy, so the gold ring shows.
     expect(figure.style.backgroundColor).toBe(rgb(C.surface.brand));
     expect(faces.every((f) => f.style.boxShadow.includes(rgb(C.cardRing)) || f.style.boxShadow.toLowerCase().includes(C.cardRing.toLowerCase()))).toBe(true);

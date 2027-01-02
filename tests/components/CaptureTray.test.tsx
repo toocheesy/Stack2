@@ -40,6 +40,7 @@ describe('D-015 capture tray', () => {
   it('keeps the total in the heading and all three point breakdowns in four equal columns', () => {
     render(<CaptureTray mode="replay" name="Nina" combination={combination} cards={cards} flyTo={null} colour="currentColor" points={45} />);
     const replay = screen.getByRole('group', { name: 'Opponent capture' });
+    expect(replay.style.height).toBe('127px');
     expect(replay.textContent).toContain("NINA'S CAPTURE · +45");
     expect(replay.textContent?.match(/\+45/g)).toHaveLength(1);
     expect(replay.textContent?.match(/\+5/g)).toHaveLength(5);
@@ -58,6 +59,7 @@ describe('D-015 capture tray', () => {
     };
     render(<CaptureTray {...props} />);
     const combo = screen.getByRole('button', { name: 'COMBO 1' });
+    expect(screen.getByRole('group', { name: 'Your capture' }).style.height).toBe('127px');
     fireEvent.click(combo);
     expect(props.onRemove).not.toHaveBeenCalled();
     expect(combo.getAttribute('aria-expanded')).toBe('true');

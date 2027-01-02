@@ -52,7 +52,7 @@ export function ClassicSetup({ onStart, onBack }: Props) {
   const small = 'clamp(11px, 1.8dvh, 14px)';
   return (
     <div style={{
-      width: '100vw', height: '100dvh', boxSizing: 'border-box', background: C.ground.classic, color: C.ink.classic, fontFamily: FONTS.sans,
+      width: '100%', height: '100dvh', boxSizing: 'border-box', background: C.ground.classic, color: C.ink.classic, fontFamily: FONTS.sans,
       display: 'flex', flexDirection: 'column', padding: 'clamp(7px, 1.65dvh, 18px) clamp(10px, 4vw, 20px)', gap, lineHeight: 1.05,
     }}>
       {/* The way back and the wordmark, at CS1's 16px gutter */}

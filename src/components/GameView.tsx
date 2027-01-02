@@ -34,7 +34,7 @@ import { TakeTheTablePanel, TakeTheTableDetails } from './board/TakeTheTablePane
 import { YourBar } from './board/YourBar';
 import { HandRow } from './board/HandRow';
 import { seatOf } from './board/opponents';
-import { boardLayout } from './board/tableFit';
+import { boardLayout, TRAY_HEIGHT } from './board/tableFit';
 import { moveWords, shortMoveWords } from './board/words';
 import { centreOf, useMomentPhase, type Point } from './board/moments';
 import { Fade, type Flight } from './board/pieces';
@@ -331,7 +331,7 @@ export function GameView({
 
   return (
     <div ref={ref} style={{
-      width: '100vw', height: '100dvh', boxSizing: 'border-box', background: C.ground.classic, color: C.ink.classic,
+      width: '100%', height: '100dvh', boxSizing: 'border-box', background: C.ground.classic, color: C.ink.classic,
       display: 'flex', flexDirection: 'column', padding: `${layout.padY}px ${layout.padX}px`, gap: layout.gap,
       overflow: 'hidden', touchAction: 'none', fontFamily: FONTS.sans,
     }}>
@@ -422,7 +422,7 @@ export function GameView({
       {panelShowing && panel && (
         <Fade out={tt !== null} duration={(calm ? TT.calm.out : 200) / 1000} delay={tt && !calm ? TT.banner / 1000 : 0}
           style={{
-            height: 127 + layout.openHand.height - layout.hand.height, flexShrink: 0,
+            height: TRAY_HEIGHT + layout.openHand.height - layout.hand.height, flexShrink: 0,
             display: 'grid', alignItems: 'center',
           }}
         >

@@ -220,6 +220,7 @@ export function TutorialOverlay({ visible, currentStep, totalSteps, marks, trayR
               transition={calm ? { duration: 0.2, ease: 'linear' } : { duration: 0.34, ease: [0.2, 0.8, 0.2, 1], delay: 0.12 }}
               style={{
                 position: 'absolute', left: 8, right: 8, zIndex: 4, boxSizing: 'border-box',
+                maxWidth: 'calc(var(--phone-width) - 16px)', marginInline: 'auto',
                 background: C.classicSheet, boxShadow: CARD_GLOW, display: 'flex', flexDirection: 'column',
                 padding: '5px 14px 12px', borderRadius: 20, border: `2px solid ${C.classicGold}`,
                 ...(side === 'top' ? { top: 0, marginTop: 'max(7px, env(safe-area-inset-top))' }

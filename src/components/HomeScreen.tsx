@@ -42,10 +42,13 @@ export function HomeScreen({ hasSave, leaving, onContinue, onQuickMatch, onSetTh
   const L = {
     gearTop: 'clamp(10px, 3dvh, 24px)',
     wordTop: 'clamp(60px, calc(14dvh - 18px), 106px)',
-    stackSide: 'clamp(20px, 7vw, 35px)',
+    stackSide: 'clamp(20px, 7cqw, 35px)',
     stackTop: 'clamp(165px, calc(32dvh - 12px), 290px)',
     titleSize: 'clamp(34px, 12vw, 47px)',
-    howToGap: 'clamp(31px, calc(12dvh - 36px), 72px)',
+    // Keep How to play clear of Privacy on a short, wide saved-game Home.
+    howToGap: hasSave
+      ? 'min(clamp(31px, calc(12dvh - 36px), 72px), max(16px, 100dvh - 524px))'
+      : 'clamp(31px, calc(12dvh - 36px), 72px)',
     privacyBottom: 'max(0px, env(safe-area-inset-bottom))',
   };
   // The curtain moves the home only in full motion; calm fades it whole.
@@ -54,7 +57,7 @@ export function HomeScreen({ hasSave, leaving, onContinue, onQuickMatch, onSetTh
 
   return (
     <div style={{
-      position: 'absolute', inset: 0, background: C.ground.brand, color: C.ink.brand, fontFamily: FONTS.sans, overflow: 'hidden',
+      position: 'absolute', inset: 0, background: C.ground.brand, color: C.ink.brand, fontFamily: FONTS.sans, overflow: 'hidden', containerType: 'inline-size',
       pointerEvents: leaving ? 'none' : 'auto',
     }}>
       <motion.button type="button" aria-label="Settings" onClick={onOpenSettings} {...fade} style={{
@@ -110,8 +113,8 @@ export function HomeScreen({ hasSave, leaving, onContinue, onQuickMatch, onSetTh
                 {([
                   ['5','hearts',5], ['9','spades',9], ['4','clubs',4],
                 ] as const).map(([rank,suit,value],i) => (
-                  <div key={rank} style={{marginLeft: '-4vw', transform: `translateY(${i===1 ? -3 : 4}px) rotate(${(i-1)*17}deg)`}}>
-                    <CardComponent card={{id:rank+suit, rank,suit,value}} size="slot" width="10vw" height="14vw" insetRank={i < 2} />
+                  <div key={rank} style={{marginLeft: '-4cqw', transform: `translateY(${i===1 ? -3 : 4}px) rotate(${(i-1)*17}deg)`}}>
+                    <CardComponent card={{id:rank+suit, rank,suit,value}} size="slot" width="10cqw" height="14cqw" insetRank={i < 2} />
                   </div>
                 ))}
               </div>

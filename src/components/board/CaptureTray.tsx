@@ -8,6 +8,7 @@ import { CardComponent } from '../Card';
 import { Fade, FlyingCard, TextButton, type Flight } from './pieces';
 import { centreOf, type Point } from './moments';
 import { sourceTags } from './words';
+import { TRAY_HEIGHT } from './tableFit';
 
 // D-015 shares the well geometry between building, coaching and both capture animations.
 const SLOT_KEYS: ComboSlot[] = ['base', 'combo1', 'combo2', 'combo3'];
@@ -153,7 +154,7 @@ function Replay({ combination, name, colour, points, flyTo }: ReplayProps) {
     return () => window.removeEventListener('resize', resize);
   }, []);
   return (
-    <div role="group" aria-label="Opponent capture" style={{ height: 105, fontFamily: FONTS.sans, color: colour }}>
+    <div role="group" aria-label="Opponent capture" style={{ height: TRAY_HEIGHT, fontFamily: FONTS.sans, color: colour }}>
       <div style={{
         display: 'inline-block', background: C.turn, borderRadius: 5, padding: '0 7px',
         fontSize: 11, fontWeight: 700, lineHeight: '20px', letterSpacing: '0.08em',
@@ -256,7 +257,7 @@ function PlayerTray(props: BuildProps | CaptureProps) {
   };
 
   return (
-    <div role="group" aria-label="Your capture" style={{ position: 'relative', height: 127 }}>
+    <div role="group" aria-label="Your capture" style={{ position: 'relative', height: TRAY_HEIGHT }}>
       {inspecting && <Inspect groups={combination[inspecting]} onRemove={remove} />}
       <div style={columns}>
         {SLOT_KEYS.map((key, i) => {

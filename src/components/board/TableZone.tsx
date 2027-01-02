@@ -5,7 +5,7 @@ import { FONTS } from '../../config/fonts';
 import { CardComponent } from '../Card';
 import { FlyingCard, Ghost, LandingCard, type Flight } from './pieces';
 import type { Point } from './moments';
-import { type BoardLayout, DECK_RAIL, tableFit } from './tableFit';
+import { type BoardLayout, DECK_RAIL, tableFit, TRAY_HEIGHT } from './tableFit';
 
 /** Cards flying off the table to whoever took it (TT1). */
 export interface TableFlight {
@@ -50,7 +50,7 @@ export function TableZone({ cards, ghosts, ghostFade, shaded, deckCount, railRef
   const pileHeight = rows * hitHeight + Math.max(0, rows - 1) * gapY;
   // Leave room for the tray below the grid. The spacer shrinks if a long
   // last-hand message needs the space. Staging never repacks a row.
-  const reserve = trayOpen ? 0 : 127 + board.gap + board.openHand.height - board.hand.height;
+  const reserve = trayOpen ? 0 : TRAY_HEIGHT + board.gap + board.openHand.height - board.hand.height;
   const lowerMargin = Math.max(0, (board.buildTable - DECK_RAIL - 2 - pileHeight) / 2);
 
   return (

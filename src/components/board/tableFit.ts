@@ -1,3 +1,6 @@
+// The table reserves this same space for player builds and opponent replays.
+export const TRAY_HEIGHT = 127;
+
 /** D-015 uses usable board dimensions, not device or display dimensions. */
 function clamp(low: number, value: number, high: number) {
   return Math.max(low, Math.min(value, high));
@@ -18,7 +21,7 @@ export function boardLayout(width: number, height: number) {
   const gap = clamp(3, .024 * height - 10.9, 7);
   // Top bar, seats, two lines for move feedback, tray, race bar, hand.
   // Plan for the open tray even while closed, keeping hit targets stable.
-  const buildTable = height - 2 * padY - 6 * gap - 44 - seatHeight - 42 - 127 - 28 - openHand.height;
+  const buildTable = height - 2 * padY - 6 * gap - 44 - seatHeight - 42 - TRAY_HEIGHT - 28 - openHand.height;
   return { width, height, hand, openHand, padX, padY, seatHeight, gap, buildTable };
 }
 

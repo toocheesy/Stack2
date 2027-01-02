@@ -32,7 +32,7 @@ export function CurtainDeal({ onDone, children }: { onDone: () => void; children
 
   if (calm) {
     return (
-      <div style={{ position: 'fixed', inset: 0, zIndex: 500 }}>
+      <div className="phone-curtain" style={{ position: 'fixed', inset: 0, zIndex: 500 }}>
         <motion.div aria-hidden="true" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ delay: 0.14, duration: 0.18, ease: 'linear' }} style={{ ...FULL, background: C.tile }} />
         <motion.div initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.16, ease: 'linear' }} style={{ ...FULL, pointerEvents: 'none' }}>
           {children}
@@ -42,7 +42,7 @@ export function CurtainDeal({ onDone, children }: { onDone: () => void; children
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 500, overflow: 'hidden' }}>
+    <div className="phone-curtain" style={{ position: 'fixed', inset: 0, zIndex: 500, overflow: 'hidden' }}>
       <motion.div initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ delay: 0.62, duration: 0 }} style={FULL}>
         <div style={{ ...FULL, pointerEvents: 'none' }}>{children}</div>
         <motion.div aria-hidden="true" initial={{ y: '-100%' }} animate={{ y: 0 }} transition={{ ...DROP, delay: 0.16 }} style={{ ...FULL, background: C.stackUpper }} />
